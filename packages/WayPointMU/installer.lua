@@ -171,11 +171,12 @@ local LIBS = {
     default = true, desc = "The help topics shown by wpmu and the desktop client." },
   { name = "object-editor-client", id = "lib-object-editor", title = "Object Editor",
     seed = "object-editor-client-1.1.5.mudcpk", version = "1.1.5", default = true, gui = true,
-    platform = "waypointmu-client", depends = { "gui" },
+    platform = "waypointmu-client", depends = { "gui" }, client_package = true,
     desc = "Edit MUSH objects, attributes and code in a window of the desktop client." },
 }
 
 local STAGED = {}   -- absolute paths of the library files to install, in order
+local FOR_CLIENT = {}   -- packages for the desktop client only (its object editor): {lib, absolute path}
 
 -- gmcpkg is told the same host rules the clients use, so what it offers is what they accept.
 local function gmcpkg_args(ctx, data, lib)
@@ -214,6 +215,13 @@ local function seed_library(ctx, lib)
 end
 
 local function install_library(ctx, lib)
+  if lib.client_package then
+    -- not a library wpmu works with: it is for the desktop client's own package manager, so wpmu's --install-libs
+    -- would turn it away. It is installed after the components, from the copy this installer carries.
+    FOR_CLIENT[#FOR_CLIENT + 1] = { lib = lib, file = ctx:path("payload/libs/" .. lib.seed) }
+    ctx:log("info", lib.title .. " " .. lib.version .. " (from this installer, for the desktop client)")
+    return
+  end
   if ctx.options.update_libs and not ctx.offline then
     local ok, result = pcall(fetch_library, ctx, lib)
     if ok then
@@ -229,20 +237,43 @@ end
 -- client was chosen and the installer carries no wpmu), the files are put where both clients look for
 -- the libraries that came with them, and they install them at their first start.
 installer.on("post_install", function(ctx)
-  if #STAGED == 0 then return end
   local wpmu = ctx.selected.tui and (ctx.paths.bin .. "/wpmu") or ctx:path("payload/wpmu/bin/wpmu")
-  local argv = { wpmu, "--install-libs" }
-  if ctx.scope == "global" then argv[#argv + 1] = "--system" end
-  for _, f in ipairs(STAGED) do argv[#argv + 1] = f end
+  if #STAGED > 0 then
+    local argv = { wpmu, "--install-libs" }
+    if ctx.scope == "global" then argv[#argv + 1] = "--system" end
+    for _, f in ipairs(STAGED) do argv[#argv + 1] = f end
+    local ok, err = pcall(function()
+      local r = ctx:run{ argv = argv, timeout = "120s" }
+      ctx:log("info", (r.stdout:gsub("%s+$", "")))
+    end)
+    if not ok then
+      ctx:log("warn", "wpmu could not install the libraries (" .. tostring(err) .. "); they will be installed when a client first starts")
+      local dest = ctx.scope == "user" and "$userhome/.wpmu/libs" or "$root/usr/local/share/waypointmu/libs"
+      for _, f in ipairs(STAGED) do
+        ctx:install_file{ from = f, to = dest .. "/" .. f:match("([^/]+)$"), mode = "0644" }
+      end
+    end
+  end
+
+  -- Packages for the desktop client: into the data folder both programs share (wpmu --paths names it), as the
+  -- client's platform, with the package tool this installer carries. The signature is checked against the root.
+  if #FOR_CLIENT == 0 then return end
+  if ctx.scope ~= "user" then
+    ctx:log("info", "The object editor is installed per person: in the desktop client, open Package Manager and install waypointmu/object-editor-client.")
+    return
+  end
   local ok, err = pcall(function()
-    local r = ctx:run{ argv = argv, timeout = "120s" }
-    ctx:log("info", (r.stdout:gsub("%s+$", "")))
+    local r = ctx:run{ argv = { wpmu, "--paths" }, timeout = "20s" }
+    local home = r.stdout:match("data folder%s+(%S+)")
+    if not home then error("wpmu did not say where its data folder is") end
+    local g = ctx:tool("gmcpkg")
+    for _, item in ipairs(FOR_CLIENT) do
+      g:run(spec(gmcpkg_args(ctx, home .. "/gmcpkg", item.lib), { "install", item.file }, { timeout = "120s" }))
+      ctx:log("info", item.lib.title .. " " .. item.lib.version .. " installed for the desktop client")
+    end
   end)
-  if ok then return end
-  ctx:log("warn", "wpmu could not install the libraries (" .. tostring(err) .. "); they will be installed when a client first starts")
-  local dest = ctx.scope == "user" and "$userhome/.wpmu/libs" or "$root/usr/local/share/waypointmu/libs"
-  for _, f in ipairs(STAGED) do
-    ctx:install_file{ from = f, to = dest .. "/" .. f:match("([^/]+)$"), mode = "0644" }
+  if not ok then
+    ctx:log("warn", "The object editor could not be installed (" .. tostring(err) .. "); install waypointmu/object-editor-client from the Package Manager in the desktop client.")
   end
 end)
 

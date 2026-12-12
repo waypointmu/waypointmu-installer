@@ -37,6 +37,11 @@ next to the program (`../lib/wpmu`) and confirmed by its `VERSION` file, so a pr
    offers them at its first start.
 3. Writes `$lib/VERSION` and `$lib/install.json` so wpmu knows the scripts belong to it and who owns the files.
 
+The object editor is not a library wpmu works with: it is a package for the desktop client. The installer installs it
+for your account into `~/.wpmu/gmcpkg` (the package store wpmu and the client share), with the package tool it carries,
+as the client's platform. For a global install it is not installed, because that store is per account: each person
+installs `waypointmu/object-editor-client` from the Package Manager in the desktop client.
+
 Config files are kept when you edit them and are left in place on uninstall. Everything else the installer put down is
 recorded and removed.
 
