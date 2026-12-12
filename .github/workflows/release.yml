@@ -1,0 +1,85 @@
+# Bakes WayPointMU-Setup, the self-extracting installer, from released parts: the lsinst framework (a release of
+# waypointmu/lsinst), wpmu, the desktop client, gmcpkg at a pinned commit, and the signed libraries. Which ones is in
+# versions.env. Pushing a tag v* builds, tests the installer, and publishes it with its checksum:
+#
+#   git tag v0.3.1-beta.2 && git push origin v0.3.1-beta.2
+#
+# Tags with a dash are pre-releases. Run by hand from the Actions tab it builds and tests, and keeps the file as an artifact.
+#
+# waypointmu/lsinst is private: a repository secret LSINST_TOKEN (a token that can read its releases) is needed until it is public.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ secrets.LSINST_TOKEN || github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: What it is built from
+        id: v
+        run: |
+          . ./versions.env
+          echo "gmcpkg=$GMCPKG_REF" >> "$GITHUB_OUTPUT"
+          cat versions.env
+      - uses: actions/checkout@v4
+        with:
+          repository: waypointmu/gmcpkg
+          ref: ${{ steps.v.outputs.gmcpkg }}
+          path: deps/gmcpkg
+      - uses: actions/checkout@v4
+        with:
+          repository: waypointmu/waypointmu-packages
+          path: deps/waypointmu-packages
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: deps/gmcpkg/go.mod
+      - name: Build the installer
+        env:
+          GMCPKG_SRC: ${{ github.workspace }}/deps/gmcpkg
+          PACKAGES_DIR: ${{ github.workspace }}/deps/waypointmu-packages
+        run: ./scripts/build.sh
+      - name: Test it
+        run: |
+          chmod +x dist/WayPointMU-Setup
+          dist/WayPointMU-Setup --dry-run --json >/dev/null
+          # a user install with nothing fetched, a second run over it, a partial one, and the uninstall
+          SETUP="$PWD/dist/WayPointMU-Setup" ./test/unattended.sh user
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WayPointMU-Setup
+          path: |
+            dist/WayPointMU-Setup
+            dist/SHA256SUMS
+            dist/CONTENTS.txt
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: WayPointMU-Setup
+          path: dist
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}

@@ -1,0 +1,101 @@
+#!/bin/sh
+# Bakes WayPointMU-Setup from released parts. Needs: gh (GH_TOKEN set), go, tar, sha256sum or shasum.
+#
+#   scripts/build.sh [--out DIR]
+#
+# It reads versions.env, downloads the lsinst, wpmu and client releases (checking their checksums),
+# builds gmcpkg from the pinned commit, takes the seed libraries and the trust root from a checkout of
+# waypointmu-packages and checks each library's signature, then runs `lsinst build`.
+#
+# Where the other repositories are (CI checks them out; on a workstation they are beside this one):
+#   GMCPKG_SRC      a gmcpkg checkout at GMCPKG_REF          (default ../gmcpkg)
+#   PACKAGES_DIR    a waypointmu-packages checkout           (default ../waypointmu-packages)
+set -eu
+here=$(cd "$(dirname "$0")/.." && pwd)
+cd "$here"
+. ./versions.env
+
+out="$here/dist"
+[ "${1:-}" = "--out" ] && out=$2
+GMCPKG_SRC=${GMCPKG_SRC:-$here/../gmcpkg}
+PACKAGES_DIR=${PACKAGES_DIR:-$here/../waypointmu-packages}
+work="$here/build"
+rm -rf "$work"; mkdir -p "$work/dl" "$out"
+
+die() { echo "build: $*" >&2; exit 1; }
+sum() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
+command -v gh >/dev/null || die "gh is needed"
+
+# fetch REPO TAG PATTERN...  into build/dl/REPO-TAG/, then check every file listed in its SHA256SUMS
+fetch() {
+  repo=$1; tag=$2; shift 2
+  d="$work/dl/$(basename "$repo")-$tag"; mkdir -p "$d"
+  for p in "$@"; do gh release download "$tag" -R "$repo" -D "$d" -p "$p" --clobber; done
+  gh release download "$tag" -R "$repo" -D "$d" -p SHA256SUMS --clobber
+  (cd "$d" && for f in *; do [ "$f" = SHA256SUMS ] && continue
+     want=$(grep "  $f\$" SHA256SUMS | cut -d' ' -f1); [ -n "$want" ] || { echo "no checksum for $f"; exit 1; }
+     got=$(sum "$f" | cut -d' ' -f1); [ "$want" = "$got" ] || { echo "checksum mismatch: $f"; exit 1; }
+   done) || die "$repo $tag: checksum check failed"
+  echo "$d"
+}
+
+echo "== lsinst $LSINST_TAG"
+ls_dir=$(fetch waypointmu/lsinst "$LSINST_TAG" 'lsinst-linux-*' 'lsinst-gui-linux-amd64')
+chmod +x "$ls_dir"/lsinst-*
+case "$(uname -m)" in x86_64|amd64) hostarch=amd64 ;; aarch64|arm64) hostarch=arm64 ;; *) die "unsupported builder" ;; esac
+[ "$(uname -s)" = Linux ] || die "run this on Linux (the baker is the linux lsinst)"
+lsinst="$ls_dir/lsinst-linux-$hostarch"
+"$lsinst" version
+
+pkg="$work/WayPointMU"
+cp -R packages/WayPointMU "$pkg"
+mkdir -p "$pkg/payload/client" "$pkg/payload/wpmu/bin" "$pkg/payload/wpmu/lib/wpmu" "$pkg/payload/libs" "$pkg/payload/tools" "$pkg/trust"
+
+echo "== wpmu $WPMU_TAG"
+wv=${WPMU_TAG#v}
+w_dir=$(fetch waypointmu/wpmu "$WPMU_TAG" "wpmu-$wv-linux-amd64.tar.gz")
+tar -xzf "$w_dir/wpmu-$wv-linux-amd64.tar.gz" -C "$work"
+w="$work/wpmu-$wv-linux-amd64"
+[ -x "$w/bin/wpmu" ] || die "the wpmu archive has no bin/wpmu"
+cp "$w/bin/wpmu" "$pkg/payload/wpmu/bin/wpmu"
+cp -R "$w/lib/wpmu/wpmu" "$pkg/payload/wpmu/lib/wpmu/wpmu"
+[ -d "$w/lib/wpmu/docs" ] && cp -R "$w/lib/wpmu/docs" "$pkg/payload/wpmu/lib/wpmu/docs"
+
+echo "== client $CLIENT_TAG"
+cv=${CLIENT_TAG#v}
+c_dir=$(fetch waypointmu/waypointmu-client "$CLIENT_TAG" "WaypointMU-*-linux-amd64.tar.gz")
+tar -xzf "$c_dir"/WaypointMU-*-linux-amd64.tar.gz -C "$work"
+c=$(ls -d "$work"/WaypointMU-*-linux-amd64 | head -1)
+[ -x "$c/WaypointMU" ] || die "the client archive has no WaypointMU"
+cp -R "$c"/. "$pkg/payload/client/"
+rm -rf "$pkg/payload/client/libs" "$pkg/payload/client/install.sh"
+
+echo "== gmcpkg $GMCPKG_REF"
+[ "$(git -C "$GMCPKG_SRC" rev-parse HEAD)" = "$GMCPKG_REF" ] || die "$GMCPKG_SRC is not at $GMCPKG_REF"
+(cd "$GMCPKG_SRC" && GOWORK=off CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o "$pkg/payload/tools/gmcpkg-amd64" ./cmd/gmcpkg)
+gmcpkg="$work/gmcpkg-host"
+(cd "$GMCPKG_SRC" && GOWORK=off CGO_ENABLED=0 go build -trimpath -o "$gmcpkg" ./cmd/gmcpkg)
+
+echo "== trust root and seed libraries"
+cp "$PACKAGES_DIR/root/1.json" "$pkg/trust/gmcp-root-1.json"
+for f in $SEED_LIBS; do
+  src="$PACKAGES_DIR/packages/$f.mudcpk"
+  [ -f "$src" ] || die "$f is not in $PACKAGES_DIR/packages"
+  "$gmcpkg" verify -root "$pkg/trust/gmcp-root-1.json" "$src" || die "$f does not verify against the root"
+  cp "$src" "$pkg/payload/libs/"
+done
+
+echo "== versions"
+# installer.lua names the client's and wpmu's versions on two lines; they come from the tags here
+awk -v c="$cv" -v w="$wv" '
+  /^local VERSION = /      { print "local VERSION = \"" c "\""; next }
+  /^local WPMU_VERSION = / { print "local WPMU_VERSION = \"" w "\""; next }
+  { print }' "$pkg/installer.lua" > "$pkg/installer.lua.new" && mv "$pkg/installer.lua.new" "$pkg/installer.lua"
+grep -n '^local \(WPMU_\)\?VERSION' "$pkg/installer.lua"
+
+echo "== baking"
+"$lsinst" build "$pkg" -o "$out/WayPointMU-Setup" \
+  --runtime "$ls_dir/lsinst-linux-amd64" --gui "$ls_dir/lsinst-gui-linux-amd64" \
+  --platform linux/amd64 --force
+"$lsinst" inspect-bundle "$out/WayPointMU-Setup" > "$out/CONTENTS.txt"
+(cd "$out" && sum WayPointMU-Setup > SHA256SUMS && cat SHA256SUMS)

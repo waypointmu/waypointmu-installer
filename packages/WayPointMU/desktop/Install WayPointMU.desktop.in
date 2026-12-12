@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install WayPointMU
+Comment=Install the WayPointMU terminal and desktop clients
+Exec=@SETUP@
+Icon=@ICON@
+Terminal=false
+Categories=Utility;

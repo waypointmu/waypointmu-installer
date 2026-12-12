@@ -1,0 +1,58 @@
+#!/bin/sh
+# Runs inside a distro container. usage: unattended.sh user|global
+# Installs with flags only, checks the files and the record, runs it again, then uninstalls.
+set -eu
+scope=${1:-user}
+setup=${SETUP:-/opt/WayPointMU-Setup}
+. /etc/os-release
+echo "== ${PRETTY_NAME:-$ID} ($scope)"
+
+fail() { echo "FAIL: $*" >&2; exit 1; }
+
+if [ "$scope" = global ]; then
+  [ "$(id -u)" = 0 ] || fail "global needs root"
+  bin=/usr/local/bin; share=/usr/local/share; wlib=/usr/local/lib/wpmu; pk=/usr/local/share/waypointmu/pkgs
+else
+  [ "$(id -u)" != 0 ] || exec su tester -c "$0 user"
+  bin=$HOME/.local/bin; share=$HOME/.local/share; wlib=$HOME/.local/lib/wpmu; pk=$HOME/.wpmu/pkgs
+fi
+
+"$setup" --version
+"$setup" --yes --scope "$scope" --front console --offline --no-add-path >/tmp/install.log 2>&1 || { cat /tmp/install.log; fail "install"; }
+[ -x "$bin/wpmu" ] || fail "wpmu missing"
+[ -f "$wlib/wpmu/startup.tf" ] || fail "wpmu scripts are not in $wlib"
+for f in tf-lib-5.0.8 cairn-tf-0.1.4 help-0.2.3; do
+  [ -d "$pk/${f%-*}/${f##*-}" ] || fail "$f missing in $pk"
+done
+[ ! -e "$bin/waypointmu-client" ] || fail "GUI client installed without a display"
+"$bin/wpmu" --version | head -1
+
+# a global install is read in place by every user: a different account must find the libraries
+if [ "$scope" = global ]; then
+  [ -f /etc/wpmu/common.rc ] || fail "no /etc/wpmu/common.rc"
+  other=$(getent passwd | awk -F: '$3>=1000 && $1!="nobody"{print $1; exit}')
+  [ -n "$other" ] || fail "no ordinary user to test with"
+  su "$other" -c "$bin/wpmu --libs" >/tmp/other.txt 2>&1 || true
+  grep -q "tf-lib .*: /usr/local/share/waypointmu/pkgs/tf-lib" /tmp/other.txt || { cat /tmp/other.txt; fail "another user cannot see the system libraries"; }
+  [ ! -e "/home/$other/.wpmu/pkgs" ] || fail "the system libraries were copied into a user's home"
+else
+  "$bin/wpmu" --libs | grep -q "tf-lib .*: $HOME/.wpmu/pkgs/tf-lib" || fail "user libraries not found by wpmu --libs"
+  grep -q . "$HOME/.local/lib/wpmu/VERSION" || fail "no VERSION beside wpmu's scripts"
+fi
+
+# a second run replaces the first without error
+"$setup" --yes --scope "$scope" --front console --offline --no-add-path >/tmp/again.log 2>&1 || { cat /tmp/again.log; fail "second install"; }
+
+# component selection from flags: leaving a library out removes nothing the client needs
+"$setup" --yes --scope "$scope" --front console --offline --no-add-path --component tui --exclude lib-help >/tmp/ex.log 2>&1 || { cat /tmp/ex.log; fail "exclude"; }
+[ -d "$pk/tf-lib/5.0.8" ] || fail "required library missing after --exclude"
+
+"$setup" uninstall --app org.waypointmu --scope "$scope" --yes --front console >/tmp/un.log 2>&1 || { cat /tmp/un.log; fail "uninstall"; }
+[ ! -e "$bin/wpmu" ] || fail "wpmu left behind"
+[ ! -e "$wlib/VERSION" ] || fail "wpmu scripts left behind"
+
+# nothing extracted may remain
+if find "${XDG_RUNTIME_DIR:-/nonexistent}" "$HOME/.cache/lsinst/run" /tmp -maxdepth 1 -name 'lsinst-run-*' 2>/dev/null | grep -q .; then
+  fail "temporary installer directory was not cleaned up"
+fi
+echo "OK ${PRETTY_NAME:-$ID} ($scope)"
