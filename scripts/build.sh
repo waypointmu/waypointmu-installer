@@ -26,16 +26,24 @@ die() { echo "build: $*" >&2; exit 1; }
 sum() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
 command -v gh >/dev/null || die "gh is needed"
 
-# fetch REPO TAG PATTERN...  into build/dl/REPO-TAG/, then check every file listed in its SHA256SUMS
+# fetch REPO TAG PATTERN...  into build/dl/REPO-TAG/, then check every file against the release's SHA256SUMS, or, for a
+# release that publishes none, against the checksum GitHub recorded for the asset when it was uploaded
 fetch() {
   repo=$1; tag=$2; shift 2
   d="$work/dl/$(basename "$repo")-$tag"; mkdir -p "$d"
   for p in "$@"; do gh release download "$tag" -R "$repo" -D "$d" -p "$p" --clobber; done
-  gh release download "$tag" -R "$repo" -D "$d" -p SHA256SUMS --clobber
-  (cd "$d" && for f in *; do [ "$f" = SHA256SUMS ] && continue
-     want=$(grep "  $f\$" SHA256SUMS | cut -d' ' -f1); [ -n "$want" ] || { echo "no checksum for $f"; exit 1; }
-     got=$(sum "$f" | cut -d' ' -f1); [ "$want" = "$got" ] || { echo "checksum mismatch: $f"; exit 1; }
-   done) || die "$repo $tag: checksum check failed"
+  if gh release download "$tag" -R "$repo" -D "$d" -p SHA256SUMS --clobber 2>/dev/null; then
+    (cd "$d" && for f in *; do [ "$f" = SHA256SUMS ] && continue
+       want=$(grep "  $f\$" SHA256SUMS | cut -d' ' -f1); [ -n "$want" ] || { echo "no checksum for $f"; exit 1; }
+       got=$(sum "$f" | cut -d' ' -f1); [ "$want" = "$got" ] || { echo "checksum mismatch: $f"; exit 1; }
+     done) || die "$repo $tag: checksum check failed"
+  else
+    (cd "$d" && for f in *; do
+       want=$(gh api "repos/$repo/releases/tags/$tag" --jq ".assets[] | select(.name==\"$f\") | .digest" | sed 's/^sha256://')
+       [ -n "$want" ] || { echo "no checksum published for $f"; exit 1; }
+       got=$(sum "$f" | cut -d' ' -f1); [ "$want" = "$got" ] || { echo "checksum mismatch: $f"; exit 1; }
+     done) || die "$repo $tag: checksum check failed"
+  fi
   echo "$d"
 }
 
