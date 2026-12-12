@@ -54,6 +54,8 @@ fi
 "$setup" uninstall --app org.waypointmu --scope "$scope" --yes --front console >/tmp/un.log 2>&1 || { cat /tmp/un.log; fail "uninstall"; }
 [ ! -e "$bin/wpmu" ] || fail "wpmu left behind"
 [ ! -e "$wlib/VERSION" ] || fail "wpmu scripts left behind"
+[ ! -d "$pk/tf-lib" ] && [ ! -d "$pk/cairn-tf" ] || fail "the libraries were left behind in $pk"
+! grep -q '"waypointmu/' "$index" || fail "the index still names packages that were uninstalled"
 
 # nothing extracted may remain
 if find "${XDG_RUNTIME_DIR:-/nonexistent}" "$HOME/.cache/lsinst/run" /tmp -maxdepth 1 -name 'lsinst-run-*' 2>/dev/null | grep -q .; then

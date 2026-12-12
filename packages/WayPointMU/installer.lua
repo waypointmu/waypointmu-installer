@@ -241,7 +241,17 @@ installer.on("post_install", function(ctx)
     local r = ctx:run{ argv = argv, timeout = "120s" }
     ctx:log("info", (r.stdout:gsub("%s+$", "")))
   end)
-  if ok then return end
+  if ok then
+    -- uninstalling takes out what wpmu put in the packages folder, before the program that knows how goes
+    -- (with no wpmu installed there is none to ask, and the packages stay)
+    if ctx.selected.tui then
+      local undo = { wpmu, "--uninstall-libs" }
+      if ctx.scope == "global" then undo[#undo + 1] = "--system" end
+      for _, lib in ipairs(LIBS) do undo[#undo + 1] = lib.name end
+      ctx:at_uninstall{ argv = undo, timeout = "60s" }
+    end
+    return
+  end
   ctx:log("warn", "wpmu could not install the libraries (" .. tostring(err) .. "); they will be installed when a client first starts")
   local dest = ctx.scope == "user" and "$userhome/.wpmu/libs" or "$root/usr/local/share/waypointmu/libs"
   for _, f in ipairs(STAGED) do
