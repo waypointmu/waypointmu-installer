@@ -61,7 +61,7 @@ jobs:
       - name: Test it with a display (the desktop client and the object editor)
         run: |
           sudo apt-get install -y --no-install-recommends xvfb libgtk-3-0t64 libwebkit2gtk-4.1-0
-          xvfb-run -a env SETUP="$PWD/dist/WayPointMU-Setup" ./test/gui-install.sh
+          xvfb-run -a env SETUP="$PWD/dist/WayPointMU-Setup" GMCPKG="$PWD/build/WayPointMU/payload/tools/gmcpkg-amd64" ROOT="$PWD/packages/WayPointMU/trust/gmcp-root-1.json" ./test/gui-install.sh
       - uses: actions/upload-artifact@v4
         with:
           name: WayPointMU-Setup

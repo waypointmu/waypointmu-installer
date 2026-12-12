@@ -2,8 +2,9 @@
 # Needs a display (a real session, or xvfb-run) and the GTK3 and WebKit libraries the desktop client uses.
 # usage: SETUP=/path/to/WayPointMU-Setup test/gui-install.sh
 # Installs with the defaults, which include the desktop client and the object editor, into a scratch home, then
-# checks that the client, wpmu, the libraries and the object editor are all there, and that the editor is in the
-# package store the desktop client reads (the platform it is for is the client's, not wpmu's).
+# checks that the client, wpmu, the libraries and the object editor are all there, and that the object editor is
+# recorded as the desktop client's: the client's package manager takes it (GMCPKG, the package tool, runs what the
+# client does at start) and wpmu does not.
 set -eu
 setup=${SETUP:-/opt/WayPointMU-Setup}
 fail() { echo "FAIL: $*" >&2; exit 1; }
@@ -15,13 +16,28 @@ HOME=$(mktemp -d); export HOME
 [ -x "$HOME/.local/bin/wpmu" ] || fail "wpmu was not installed"
 for l in tf-lib cairn-tf help; do [ -d "$HOME/.wpmu/pkgs/$l" ] || fail "$l missing"; done
 
-editor="$HOME/.wpmu/gmcpkg/store/waypointmu/object-editor-client"
-[ -d "$editor" ] || { cat "$HOME/install.log"; fail "the object editor is not in the desktop client's package store"; }
-grep -q "installed for the desktop client" "$HOME/install.log" || fail "the installer did not say it installed the object editor"
+# the index says what each package is for; the object editor is the desktop client's, not wpmu's
+idx="$HOME/.wpmu/packages.json"
+grep -q '"waypointmu/object-editor-client"' "$idx" || { cat "$HOME/install.log"; fail "the object editor is not in $idx"; }
+[ -f "$HOME/.wpmu/pkgs/object-editor-client/1.1.5/mudpackage.json" ] || fail "the object editor's files and manifest are not in pkgs/"
+"$HOME/.local/bin/wpmu" --libs | grep -q "^tf-lib .*: $HOME/.wpmu/pkgs/tf-lib" || fail "wpmu does not find its library"
+"$HOME/.local/bin/wpmu" --libs | grep -q object-editor && fail "the desktop client's package shows up as one of wpmu's libraries"
+
+# the desktop client's package manager takes it, read where it is (what the client does at start)
+G=${GMCPKG:-}
+if [ -n "$G" ]; then
+  root=${ROOT:-"$(dirname "$0")/../packages/WayPointMU/trust/gmcp-root-1.json"}
+  out=$("$G" adopt -shared "user=$HOME/.wpmu" -data "$HOME/.wpmu/gmcpkg" -root "$root" -platform waypointmu-client -lang lua,js,tf -contained lua,js -platform-version 0.3.1 2>&1) || { echo "$out"; fail "the desktop client could not adopt the shared packages"; }
+  echo "$out" | grep -q "adopted waypointmu/object-editor-client .* from user" || { echo "$out"; fail "the desktop client did not adopt the object editor"; }
+  [ ! -d "$HOME/.wpmu/gmcpkg/store/waypointmu/object-editor-client" ] || fail "the object editor was copied into the account's store"
+  # and the terminal client leaves it alone
+  out=$("$G" adopt -shared "user=$HOME/.wpmu" -data "$HOME/.wpmu/gmcpkg" -root "$root" -platform waypointmu-engine -lang lua,js,tf -contained lua,js -platform-version 0.3.1 2>&1) || { echo "$out"; fail "wpmu could not adopt"; }
+  echo "$out" | grep -q object-editor && fail "the terminal client adopted the desktop client's package"
+fi
 echo "OK: desktop client, wpmu, libraries and the object editor"
 
 # leaving the editor out leaves it out
 HOME=$(mktemp -d); export HOME
 "$setup" --yes --front console --offline --no-add-path --exclude lib-object-editor >"$HOME/install.log" 2>&1 || { cat "$HOME/install.log"; fail "install without the editor"; }
-[ ! -d "$HOME/.wpmu/gmcpkg/store/waypointmu/object-editor-client" ] || fail "the object editor was installed though it was excluded"
+! grep -q object-editor-client "$HOME/.wpmu/packages.json" || fail "the object editor was installed though it was excluded"
 echo "OK: --exclude lib-object-editor"

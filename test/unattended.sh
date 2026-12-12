@@ -23,7 +23,11 @@ fi
 [ -f "$wlib/wpmu/startup.tf" ] || fail "wpmu scripts are not in $wlib"
 for f in tf-lib-5.0.8 cairn-tf-0.1.4 help-0.2.3; do
   [ -d "$pk/${f%-*}/${f##*-}" ] || fail "$f missing in $pk"
+  [ -f "$pk/${f%-*}/${f##*-}/mudpackage.json" ] || fail "$f has no manifest in its folder"
 done
+index="$(dirname "$pk")/packages.json"
+[ -f "$index" ] || fail "no packages.json beside $pk"
+grep -q '"waypointmu/tf-lib"' "$index" || fail "tf-lib is not in the index"
 [ ! -e "$bin/waypointmu-client" ] || fail "GUI client installed without a display"
 "$bin/wpmu" --version | head -1
 
