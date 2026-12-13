@@ -1,8 +1,8 @@
 -- WayPointMU installer: the terminal client (wpmu), the desktop client, and the
 -- libraries they use. Everything product-specific lives here; lsinst knows none of it.
 
-local VERSION = "0.3.1-beta.3"
-local WPMU_VERSION = "0.3.0-beta.3"
+local VERSION = "0.3.1-beta.4"
+local WPMU_VERSION = "0.3.0-beta.7"
 local REPO    = "https://raw.githubusercontent.com/waypointmu/waypointmu-packages/main"
 local ROOT    = "trust/gmcp-root-1.json"   -- the root the clients trust (public)
 
@@ -170,7 +170,7 @@ local LIBS = {
   { name = "help", title = "Help Library", seed = "help-0.2.3.mudcpk", version = "0.2.3",
     default = true, desc = "The help topics shown by wpmu and the desktop client." },
   { name = "object-editor-client", id = "lib-object-editor", title = "Object Editor",
-    seed = "object-editor-client-1.1.5.mudcpk", version = "1.1.5", default = true, gui = true,
+    seed = "object-editor-client-1.1.6.mudcpk", version = "1.1.6", default = true, gui = true,
     platform = "waypointmu-client", depends = { "gui" },
     desc = "Edit MUSH objects, attributes and code in a window of the desktop client." },
 }
