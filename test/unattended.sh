@@ -62,7 +62,8 @@ if [ "$scope" = user ] && command -v bash >/dev/null 2>&1; then
   # (with ~/.local/bin already on PATH, as on some CI runners, there is nothing to add: start from a PATH without it)
   env PATH=/usr/bin:/bin "$setup" --yes --scope user --front console --offline --add-path --shell bash >/tmp/path.log 2>&1 || { cat /tmp/path.log; fail "install with PATH"; }
   grep -q "lsinst path" "$HOME/.bashrc" || fail "no PATH block in ~/.bashrc"
-  grep -q "lsinst path" "$HOME/.profile" || fail "no PATH block in ~/.profile"
+  # the login profile is the first of these that exists (a CI runner has a ~/.bash_profile)
+  grep -q "lsinst path" "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile" 2>/dev/null || fail "no PATH block in the login profile"
   got=$(env -i HOME="$HOME" TERM=dumb PATH=/usr/bin:/bin bash -ic 'command -v wpmu' 2>/dev/null | tail -1)
   [ "$got" = "$bin/wpmu" ] || fail "a new terminal does not find wpmu (got: $got)"
   got=$(env -i HOME="$HOME" PATH=/usr/bin:/bin bash -lc 'command -v wpmu' 2>/dev/null | tail -1)
@@ -70,7 +71,7 @@ if [ "$scope" = user ] && command -v bash >/dev/null 2>&1; then
 fi
 if [ "$scope" = user ] && command -v bash >/dev/null 2>&1; then
   "$setup" uninstall --app org.waypointmu --scope user --yes --front console >/tmp/un2.log 2>&1 || { cat /tmp/un2.log; fail "uninstall after PATH"; }
-  ! grep -q "lsinst path" "$HOME/.bashrc" "$HOME/.profile" 2>/dev/null || fail "the PATH block was left behind after uninstall"
+  ! grep -q "lsinst path" "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile" 2>/dev/null || fail "the PATH block was left behind after uninstall"
   grep -q . "$HOME/.bashrc" || fail "the player's .bashrc was emptied"
 fi
 
