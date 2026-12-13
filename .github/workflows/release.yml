@@ -56,6 +56,8 @@ jobs:
           dist/WayPointMU-Setup --dry-run --json >/dev/null
           # a user install with nothing fetched, a second run over it, a partial one, and the uninstall
           SETUP="$PWD/dist/WayPointMU-Setup" ./test/unattended.sh user
+          # a second run offers update/repair, change and uninstall; repair; uninstall from the page
+          SETUP="$PWD/dist/WayPointMU-Setup" ./test/maintenance.sh
       - name: Test it with a display (the desktop client and the object editor)
         run: |
           sudo apt-get update

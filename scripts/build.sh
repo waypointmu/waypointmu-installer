@@ -95,11 +95,12 @@ done
 
 echo "== versions"
 # installer.lua names the client's and wpmu's versions on two lines; they come from the tags here
-awk -v c="$cv" -v w="$wv" '
+awk -v c="$cv" -v w="$wv" -v i="${INSTALLER_VERSION:-$cv}" '
+  /^local INSTALLER_VERSION = / { print "local INSTALLER_VERSION = \"" i "\""; next }
   /^local VERSION = /      { print "local VERSION = \"" c "\""; next }
   /^local WPMU_VERSION = / { print "local WPMU_VERSION = \"" w "\""; next }
   { print }' "$pkg/installer.lua" > "$pkg/installer.lua.new" && mv "$pkg/installer.lua.new" "$pkg/installer.lua"
-grep -n '^local \(WPMU_\)\?VERSION' "$pkg/installer.lua"
+grep -n '^local \(INSTALLER_\|WPMU_\)\?VERSION' "$pkg/installer.lua"
 
 echo "== baking"
 "$lsinst" build "$pkg" -o "$out/WayPointMU-Setup" \

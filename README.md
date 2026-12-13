@@ -17,6 +17,7 @@ Windows and macOS: the desktop client has its own installers on the
   - [Ways to run it](#ways-to-run-it)
   - [Unattended](#unattended)
   - [After installing](#after-installing)
+  - [Running it again: update, repair, change](#running-it-again-update-repair-change)
 - [Uninstalling](#uninstalling)
   - [What is removed, and what is kept](#what-is-removed-and-what-is-kept)
   - [Checking an uninstall](#checking-an-uninstall)
@@ -78,21 +79,40 @@ Open a *new* terminal and type `wpmu`. The installer adds `~/.local/bin` to your
 marked block in `~/.profile` and `~/.bashrc` (or the equivalent for zsh and fish); a terminal that was already open
 needs `source ~/.bashrc`. The desktop client is in your application menu as WaypointMU, or `waypointmu-client`.
 
+### Running it again: update, repair, change
+
+When WayPointMU is already installed (for you, or for everyone), running the installer again does not start over: it
+opens on a page that says what is installed (version, for whom, where) and offers
+
+| | |
+|---|---|
+| **Update to X** (this installer is newer) / **Repair** (the same version) / **Reinstall X** (this one is older) | puts this installer's version in place, keeping the choices you made the first time: no questions, only a review |
+| **Change what is installed** | the wizard again, starting from what you chose (add the desktop client, drop a library, move it...) |
+| **Uninstall** | removes it ([details](#uninstalling)) |
+
+This is the same in the graphical wizard, the full-screen text wizard and `--front plain`. With `--yes` there are no
+questions: it installs over what is there from the flags and the defaults, as before.
+
 ## Uninstalling
 
-You need the `WayPointMU-Setup` file again (the one you installed with, or the same version from the
+You need the `WayPointMU-Setup` file again (the one you installed with, or any release of it from the
 [releases](https://github.com/waypointmu/waypointmu-installer/releases)); an install keeps a record of what it put
 where, and the installer reads it to take everything out.
 
+**In a wizard**: run `WayPointMU-Setup` again (double-click it, or `./WayPointMU-Setup`), choose **Uninstall** and
+confirm. It shows the progress and says when it is done.
+
+**From the command line**:
+
 ```sh
-./WayPointMU-Setup list                                                  # what is installed: id, version, scope
-./WayPointMU-Setup uninstall --app org.waypointmu                        # asks first
-./WayPointMU-Setup uninstall --app org.waypointmu --yes                  # a user install, no questions
-sudo ./WayPointMU-Setup uninstall --app org.waypointmu --scope global --yes   # an install for everyone
+./WayPointMU-Setup list                                  # what is installed: id, version, scope
+./WayPointMU-Setup uninstall                             # asks first
+./WayPointMU-Setup uninstall --yes                       # no questions
+sudo ./WayPointMU-Setup uninstall --yes --scope global   # an install for everyone
 ```
 
-`--app org.waypointmu` is required; `list` shows the name to use. A user install and a global install are separate
-(`--scope user` is the default), and `sudo` is needed for the global one.
+Without `--scope` it looks for your own install first and then the system's; `sudo` is needed for one made with
+`--scope global`. (`--app org.waypointmu` is accepted, and is what the older beta needs.)
 
 ### What is removed, and what is kept
 
@@ -117,13 +137,14 @@ After an uninstall, nothing of the installer's should be left. These should all 
 ```sh
 ls ~/.local/bin/wpmu ~/.local/bin/waypointmu-client 2>&1
 ls ~/.local/share/applications/WaypointMU.desktop ~/Desktop/waypointmu.desktop 2>&1
+ls ~/.local/lib/wpmu 2>&1            # the scripts folder is gone too
 ls ~/.wpmu/pkgs                      # empty: the libraries are gone, your settings in ~/.wpmu stay
 grep -n "lsinst path" ~/.profile ~/.bash_profile ~/.bashrc ~/.zprofile ~/.zshrc 2>/dev/null
 ./WayPointMU-Setup list              # no org.waypointmu line
 command -v wpmu                      # in a new terminal: not found
 ```
 
-Some empty folders under `~/.local/lib/wpmu` can remain in this beta; they are harmless. Please report anything else.
+Please report anything else that is left behind.
 
 Where everything goes is in [`packages/WayPointMU/LAYOUT.md`](packages/WayPointMU/LAYOUT.md); what the installer does,
 option by option, in [`packages/WayPointMU/README.md`](packages/WayPointMU/README.md).
@@ -141,12 +162,15 @@ This is a beta. The most useful things to try, on any distribution you have:
    in it opens an object (`me`, `here`, `#123`).
 3. **A global install** (`sudo ... --scope global`), then use `wpmu` from a *different* account: it should find the
    libraries in `/usr/local/share/waypointmu` without copying them into that account's home.
-4. **Uninstall** ([how](#uninstalling)), then run the [checks](#checking-an-uninstall): the programs, the menu entry and
+4. **Run the installer a second time**: it should offer [update/repair, change and uninstall](#running-it-again-update-repair-change)
+   in the graphical, text and `--front plain` wizards. Try **Repair** after deleting `~/.local/bin/wpmu`, and
+   **Change** (add or drop a component).
+5. **Uninstall** ([how](#uninstalling)), then run the [checks](#checking-an-uninstall): the programs, the menu entry and
    Desktop shortcut, the libraries and the `PATH` lines should be gone, and your settings in `~/.wpmu` should still be
    there. Then install again and check that works too (a reinstall after an uninstall is a fresh install).
    Try it for a user install and for a global one (`sudo`), and after installing only the terminal client
    (`--component tui`).
-5. **Offline**: `--offline`, and with the network off.
+6. **Offline**: `--offline`, and with the network off.
 
 ### Reporting a problem
 
@@ -167,9 +191,6 @@ and [wpmu](https://github.com/waypointmu/wpmu/issues); if you are not sure, here
 
 * A terminal that was open before the install does not have `wpmu` on its `PATH` until you open a new one or run
   `source ~/.bashrc`.
-* If you install, then install again from a shell that already has `~/.local/bin` on its `PATH`, and then uninstall,
-  the `PATH` lines in `~/.profile` / `~/.bashrc` are left behind (a harmless line pointing at a folder that is gone).
-  A first install followed by an uninstall is clean. This is being fixed in lsinst.
 * In the desktop client `Ctrl-E` from the terminal input line does not open the Object Editor; `/objedit` and
   `View > Object Editor` do.
 * Only x86-64 is built. Wayland sessions have had little testing.
@@ -179,9 +200,12 @@ and [wpmu](https://github.com/waypointmu/wpmu/issues); if you are not sure, here
 Nothing to install on your machine but Docker. The same checks, in a clean Ubuntu:
 
 ```sh
-# the unattended tests (user and global installs, a second run, uninstall, the PATH check), as a plain account / root
+# the unattended tests (user and global installs, a second run, uninstall, the PATH check), as a plain account / root,
+# and the second-run page (needs python3)
 docker run --rm --platform linux/amd64 -v "$PWD/dist:/dist:ro" -v "$PWD/test:/t:ro" ubuntu:24.04 sh -c \
-  'useradd -m tester; install -m755 /dist/WayPointMU-Setup /opt/WayPointMU-Setup; /t/unattended.sh user && /t/unattended.sh global'
+  'apt-get update -qq && apt-get install -y -qq python3 >/dev/null; useradd -m tester;
+   install -m755 /dist/WayPointMU-Setup /opt/WayPointMU-Setup;
+   /t/unattended.sh user && /t/unattended.sh global && su tester -c /t/maintenance.sh'
 ```
 
 (`dist/WayPointMU-Setup` is what `scripts/build.sh` makes; to test a downloaded release instead, put the file in `dist/`.)
@@ -225,6 +249,7 @@ packages/WayPointMU/installer.lua the script: components, libraries, options, th
 packages/WayPointMU/LAYOUT.md     where files go, how wpmu finds them
 packages/WayPointMU/trust/        the public root the libraries are verified against
 test/unattended.sh                user / global install, second run, uninstall, PATH, run inside a distro container
+test/maintenance.sh               a second run: the update/repair/change/uninstall page, repair, uninstall (python3)
 test/gui-install.sh               the desktop client and Object Editor install, under a display
 test/desktop/                     the KDE-over-RDP desktop for trying it by hand (run.sh)
 .github/workflows/release.yml     build, test, and publish on a tag
@@ -264,14 +289,15 @@ signatures are checked against `trust/`, and the script's version lines are set 
 1. A part has a new release (a tag on its repository, with its CI done): change its line in `versions.env`; for a library,
    change `SEED_LIBS` too (the file must be in `waypointmu-packages/packages/`). Keep `installer.lua`'s seed names in step.
 2. `scripts/build.sh`, then run the tests above.
-3. Commit, push, and tag; the tag is the desktop client's version:
+3. Set `INSTALLER_VERSION` in `versions.env` (the installer's own version: what an install records, and what the
+   "update" offer compares), commit, push, and tag it:
 
 ```sh
-git tag v0.3.1-beta.6 && git push origin v0.3.1-beta.6
+git tag v0.3.1-beta.6 && git push origin v0.3.1-beta.6     # v<INSTALLER_VERSION>
 ```
 
-CI (`.github/workflows/release.yml`) builds the installer from the pins, runs `test/unattended.sh user` and
-`test/gui-install.sh` under xvfb, and publishes `WayPointMU-Setup`, `SHA256SUMS` and `CONTENTS.txt` on the release
+CI (`.github/workflows/release.yml`) builds the installer from the pins, runs `test/unattended.sh user`,
+`test/maintenance.sh` and `test/gui-install.sh` under xvfb, and publishes `WayPointMU-Setup`, `SHA256SUMS` and `CONTENTS.txt` on the release
 (a tag with a dash is a pre-release). Run by hand from the Actions tab it builds and tests and keeps the file as an
 artifact. Every part is public, so no secrets are needed.
 
