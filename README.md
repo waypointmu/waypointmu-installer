@@ -11,6 +11,26 @@ everything specific to WayPointMU (`packages/WayPointMU/installer.lua`). The ins
 Windows and macOS: the desktop client has its own installers on the
 [client's releases](https://github.com/waypointmu/waypointmu-client/releases). This file is Linux only.
 
+## Contents
+
+- [Installing it](#installing-it)
+  - [Ways to run it](#ways-to-run-it)
+  - [Unattended](#unattended)
+  - [After installing](#after-installing)
+- [Uninstalling](#uninstalling)
+  - [What is removed, and what is kept](#what-is-removed-and-what-is-kept)
+  - [Checking an uninstall](#checking-an-uninstall)
+- [Testing it](#testing-it)
+  - [Reporting a problem](#reporting-a-problem)
+  - [Known issues in this beta](#known-issues-in-this-beta)
+  - [Trying it on a throwaway desktop (Docker)](#trying-it-on-a-throwaway-desktop-docker)
+- [Working on it](#working-on-it)
+  - [What it is made of](#what-it-is-made-of)
+  - [Building](#building)
+  - [Taking newer parts, and releasing](#taking-newer-parts-and-releasing)
+  - [Where the other things are made](#where-the-other-things-are-made)
+- [License](#license)
+
 ---
 
 ## Installing it
@@ -24,6 +44,8 @@ chmod +x WayPointMU-Setup
 ./WayPointMU-Setup                  # the text wizard (or the graphical one, if started from a desktop)
 ```
 
+### Ways to run it
+
 | How you run it | What you get |
 |---|---|
 | double-click it in a file manager | the graphical wizard (your file manager may ask you to allow running it) |
@@ -32,7 +54,9 @@ chmod +x WayPointMU-Setup
 | `./WayPointMU-Setup --front plain` | one question per line (works anywhere, over `ssh` too) |
 | `./WayPointMU-Setup --yes` | no questions: the defaults, for you only |
 
-Unattended, for scripts and for testing:
+### Unattended
+
+For scripts and for testing:
 
 ```sh
 ./WayPointMU-Setup --yes                                  # you only, the recommended components
@@ -48,19 +72,58 @@ sudo ./WayPointMU-Setup --yes --scope global              # everyone, under /usr
 Components: `gui` (desktop client), `tui` (terminal client), and the libraries `lib-tf-lib`, `lib-cairn-tf`, `lib-help`
 and `lib-object-editor`. Whatever a component needs comes with it.
 
-**After installing**: open a *new* terminal and type `wpmu`. The installer adds `~/.local/bin` to your `PATH` in a
+### After installing
+
+Open a *new* terminal and type `wpmu`. The installer adds `~/.local/bin` to your `PATH` in a
 marked block in `~/.profile` and `~/.bashrc` (or the equivalent for zsh and fish); a terminal that was already open
 needs `source ~/.bashrc`. The desktop client is in your application menu as WaypointMU, or `waypointmu-client`.
 
-**Uninstalling**:
+## Uninstalling
+
+You need the `WayPointMU-Setup` file again (the one you installed with, or the same version from the
+[releases](https://github.com/waypointmu/waypointmu-installer/releases)); an install keeps a record of what it put
+where, and the installer reads it to take everything out.
 
 ```sh
-./WayPointMU-Setup uninstall --app org.waypointmu --yes                 # a user install
-sudo ./WayPointMU-Setup uninstall --app org.waypointmu --scope global --yes
+./WayPointMU-Setup list                                                  # what is installed: id, version, scope
+./WayPointMU-Setup uninstall --app org.waypointmu                        # asks first
+./WayPointMU-Setup uninstall --app org.waypointmu --yes                  # a user install, no questions
+sudo ./WayPointMU-Setup uninstall --app org.waypointmu --scope global --yes   # an install for everyone
 ```
 
-It removes what it installed, the libraries it installed and its `PATH` blocks. It keeps your own settings, worlds and
-scripts in `~/.wpmu`.
+`--app org.waypointmu` is required; `list` shows the name to use. A user install and a global install are separate
+(`--scope user` is the default), and `sudo` is needed for the global one.
+
+### What is removed, and what is kept
+
+Removed:
+
+- the programs (`wpmu`, `waypointmu-client`) and wpmu's scripts in `~/.local/lib/wpmu`;
+- the libraries the installer put in `~/.wpmu/pkgs` (it runs `wpmu --uninstall-libs` for them first), so the package
+  index `~/.wpmu/packages.json` is left empty;
+- the application-menu entry, the Desktop shortcut and the icons;
+- the `PATH` lines it added to `~/.profile`, `~/.bash_profile` or `~/.bashrc` (or the zsh and fish equivalents),
+  between the `# >>> lsinst path >>>` and `# <<< lsinst path <<<` markers. Your own lines are not touched;
+- the install record.
+
+Kept, because it is yours: everything else in `~/.wpmu` (settings, saved worlds, your scripts, history, and your own
+copies of library files in `~/.wpmu/lib`). To remove those too, once you are sure: `rm -rf ~/.wpmu` (and
+`rm -rf ~/.cache/lsinst`, the installer's download cache).
+
+### Checking an uninstall
+
+After an uninstall, nothing of the installer's should be left. These should all print nothing, or "No such file":
+
+```sh
+ls ~/.local/bin/wpmu ~/.local/bin/waypointmu-client 2>&1
+ls ~/.local/share/applications/WaypointMU.desktop ~/Desktop/waypointmu.desktop 2>&1
+ls ~/.wpmu/pkgs                      # empty: the libraries are gone, your settings in ~/.wpmu stay
+grep -n "lsinst path" ~/.profile ~/.bash_profile ~/.bashrc ~/.zprofile ~/.zshrc 2>/dev/null
+./WayPointMU-Setup list              # no org.waypointmu line
+command -v wpmu                      # in a new terminal: not found
+```
+
+Some empty folders under `~/.local/lib/wpmu` can remain in this beta; they are harmless. Please report anything else.
 
 Where everything goes is in [`packages/WayPointMU/LAYOUT.md`](packages/WayPointMU/LAYOUT.md); what the installer does,
 option by option, in [`packages/WayPointMU/README.md`](packages/WayPointMU/README.md).
@@ -78,8 +141,11 @@ This is a beta. The most useful things to try, on any distribution you have:
    in it opens an object (`me`, `here`, `#123`).
 3. **A global install** (`sudo ... --scope global`), then use `wpmu` from a *different* account: it should find the
    libraries in `/usr/local/share/waypointmu` without copying them into that account's home.
-4. **Uninstall**, then look for leftovers: `~/.local/bin/wpmu`, `~/.local/lib/wpmu`, `~/.wpmu/pkgs`, a `lsinst path`
-   block in `~/.profile` or `~/.bashrc`. Only your own files in `~/.wpmu` should remain.
+4. **Uninstall** ([how](#uninstalling)), then run the [checks](#checking-an-uninstall): the programs, the menu entry and
+   Desktop shortcut, the libraries and the `PATH` lines should be gone, and your settings in `~/.wpmu` should still be
+   there. Then install again and check that works too (a reinstall after an uninstall is a fresh install).
+   Try it for a user install and for a global one (`sudo`), and after installing only the terminal client
+   (`--component tui`).
 5. **Offline**: `--offline`, and with the network off.
 
 ### Reporting a problem
