@@ -51,7 +51,11 @@ fi
 "$setup" --yes --scope "$scope" --front console --offline --no-add-path --component tui --exclude lib-help >/tmp/ex.log 2>&1 || { cat /tmp/ex.log; fail "exclude"; }
 [ -d "$pk/tf-lib/5.0.8" ] || fail "required library missing after --exclude"
 
+shared_before=""
+[ "$scope" = global ] && for d in /usr/local/bin /usr/local/lib /usr/local/share; do [ -d "$d" ] && shared_before="$shared_before $d"; done
 "$setup" uninstall --app org.waypointmu --scope "$scope" --yes --front console >/tmp/un.log 2>&1 || { cat /tmp/un.log; fail "uninstall"; }
+# the shared folders are not an install's to remove, even when its last file was the only thing in them
+for d in $shared_before; do [ -d "$d" ] || fail "uninstall removed the shared folder $d"; done
 [ ! -e "$bin/wpmu" ] || fail "wpmu left behind"
 [ ! -e "$wlib/VERSION" ] || fail "wpmu scripts left behind"
 [ ! -d "$pk/tf-lib" ] && [ ! -d "$pk/cairn-tf" ] || fail "the libraries were left behind in $pk"

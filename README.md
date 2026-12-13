@@ -144,7 +144,9 @@ grep -n "lsinst path" ~/.profile ~/.bash_profile ~/.bashrc ~/.zprofile ~/.zshrc 
 command -v wpmu                      # in a new terminal: not found
 ```
 
-Please report anything else that is left behind.
+A global install can leave `/usr/local/share/waypointmu` (an empty package index and an empty `pkgs` folder, which
+wpmu made); it is harmless and `sudo rm -rf` it if you like. `/usr/local/bin` and the other shared folders are never
+removed. Please report anything else that is left behind.
 
 Where everything goes is in [`packages/WayPointMU/LAYOUT.md`](packages/WayPointMU/LAYOUT.md); what the installer does,
 option by option, in [`packages/WayPointMU/README.md`](packages/WayPointMU/README.md).
@@ -293,7 +295,7 @@ signatures are checked against `trust/`, and the script's version lines are set 
    "update" offer compares), commit, push, and tag it:
 
 ```sh
-git tag v0.3.1-beta.6 && git push origin v0.3.1-beta.6     # v<INSTALLER_VERSION>
+git tag v0.3.1-beta.7 && git push origin v0.3.1-beta.7     # v<INSTALLER_VERSION>
 ```
 
 CI (`.github/workflows/release.yml`) builds the installer from the pins, runs `test/unattended.sh user`,
