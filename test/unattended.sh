@@ -57,6 +57,22 @@ fi
 [ ! -d "$pk/tf-lib" ] && [ ! -d "$pk/cairn-tf" ] || fail "the libraries were left behind in $pk"
 ! grep -q '"waypointmu/' "$index" || fail "the index still names packages that were uninstalled"
 
+# a terminal opened without logging in again (a non-login shell, which reads .bashrc and not .profile) finds wpmu
+if [ "$scope" = user ] && command -v bash >/dev/null 2>&1; then
+  "$setup" --yes --scope user --front console --offline --add-path --shell bash >/tmp/path.log 2>&1 || { cat /tmp/path.log; fail "install with PATH"; }
+  grep -q "lsinst path" "$HOME/.bashrc" || fail "no PATH block in ~/.bashrc"
+  grep -q "lsinst path" "$HOME/.profile" || fail "no PATH block in ~/.profile"
+  got=$(env -i HOME="$HOME" TERM=dumb PATH=/usr/bin:/bin bash -ic 'command -v wpmu' 2>/dev/null | tail -1)
+  [ "$got" = "$bin/wpmu" ] || fail "a new terminal does not find wpmu (got: $got)"
+  got=$(env -i HOME="$HOME" PATH=/usr/bin:/bin bash -lc 'command -v wpmu' 2>/dev/null | tail -1)
+  [ "$got" = "$bin/wpmu" ] || fail "a login shell does not find wpmu (got: $got)"
+fi
+if [ "$scope" = user ] && command -v bash >/dev/null 2>&1; then
+  "$setup" uninstall --app org.waypointmu --scope user --yes --front console >/tmp/un2.log 2>&1 || { cat /tmp/un2.log; fail "uninstall after PATH"; }
+  ! grep -q "lsinst path" "$HOME/.bashrc" "$HOME/.profile" 2>/dev/null || fail "the PATH block was left behind after uninstall"
+  grep -q . "$HOME/.bashrc" || fail "the player's .bashrc was emptied"
+fi
+
 # nothing extracted may remain
 if find "${XDG_RUNTIME_DIR:-/nonexistent}" "$HOME/.cache/lsinst/run" /tmp -maxdepth 1 -name 'lsinst-run-*' 2>/dev/null | grep -q .; then
   fail "temporary installer directory was not cleaned up"
