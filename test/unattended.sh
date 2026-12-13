@@ -59,7 +59,8 @@ fi
 
 # a terminal opened without logging in again (a non-login shell, which reads .bashrc and not .profile) finds wpmu
 if [ "$scope" = user ] && command -v bash >/dev/null 2>&1; then
-  "$setup" --yes --scope user --front console --offline --add-path --shell bash >/tmp/path.log 2>&1 || { cat /tmp/path.log; fail "install with PATH"; }
+  # (with ~/.local/bin already on PATH, as on some CI runners, there is nothing to add: start from a PATH without it)
+  env PATH=/usr/bin:/bin "$setup" --yes --scope user --front console --offline --add-path --shell bash >/tmp/path.log 2>&1 || { cat /tmp/path.log; fail "install with PATH"; }
   grep -q "lsinst path" "$HOME/.bashrc" || fail "no PATH block in ~/.bashrc"
   grep -q "lsinst path" "$HOME/.profile" || fail "no PATH block in ~/.profile"
   got=$(env -i HOME="$HOME" TERM=dumb PATH=/usr/bin:/bin bash -ic 'command -v wpmu' 2>/dev/null | tail -1)
