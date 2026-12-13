@@ -14,8 +14,8 @@ trust/             the public root the libraries are verified against
 desktop/           template of a desktop launcher; the download step fills in the absolute path to the installer
 ```
 
-Build it with `../../test/build.sh`; the result is `../../artifacts/WayPointMU-Setup`.
-`../../test/stage-payload.sh` stages the parts that come from other repositories.
+`../../scripts/build.sh` stages the parts that come from other repositories, checks them and bakes the installer
+(`../../dist/WayPointMU-Setup`); the repository README says how.
 
 ## Installing (for users)
 
@@ -58,8 +58,9 @@ component needs is installed with it.
 The installer contains a signed copy of each library. With a connection it asks
 the WayPointMU repository for the newest release (verified against the bundled
 root) and uses that instead; without one, or with `--offline`, it uses its own
-copy. Either way the library lands in `share/waypointmu/libs`, where both
-clients pick it up the first time they start.
+copy. Either way the libraries are installed by `wpmu --install-libs`, which checks
+each signature, into the packages folder (see `LAYOUT.md`), where both clients
+read them.
 
 ### Uninstalling
 
@@ -70,14 +71,11 @@ sudo ./WayPointMU-Setup uninstall --app org.waypointmu --scope global --yes
 
 ## Where things go
 
-| | User install | Global install |
-|---|---|---|
-| Programs | `~/.local/bin` | `/usr/local/bin` |
-| Libraries | `~/.local/share/waypointmu/libs` | `/usr/local/share/waypointmu/libs` |
-| Desktop entry, icons | `~/.local/share/applications`, `~/.local/share/icons` | `/usr/local/share/...` |
-| Record (for uninstall) | `~/.local/state/lsinst/records` | `/var/lib/lsinst/records` |
-
-`~/.local/bin` is added to your `PATH` in a marked, reversible block.
+`LAYOUT.md` has the full table. In short: programs in `~/.local/bin` (`/usr/local/bin` for everyone), wpmu's scripts in
+`~/.local/lib/wpmu`, the signed libraries and your settings in `~/.wpmu`, and the record the uninstaller reads in
+`~/.local/state/lsinst/records`. `~/.local/bin` is added to your `PATH` in a marked, reversible block in your login
+profile and your interactive shell's startup file (`~/.profile` and `~/.bashrc` for bash); a terminal that was already
+open needs `source ~/.bashrc`, or a new window.
 
 ## Troubleshooting
 

@@ -1,35 +1,223 @@
 # waypointmu-installer
 
-Builds `WayPointMU-Setup`, the one-file installer for the WayPointMU terminal client (wpmu), the desktop client and
-their signed libraries. The installer framework is [lsinst](https://github.com/waypointmu/lsinst); everything
-specific to WayPointMU is in `packages/WayPointMU/installer.lua`.
+`WayPointMU-Setup`: one self-extracting file that installs the WayPointMU terminal client (`wpmu`), the WayPointMU
+desktop client, and their signed libraries (TinyFugue library, cairn-tf, help, the Object Editor) on Linux x86-64.
 
-## What it is made of
+It opens a graphical wizard when you double-click it, a full-screen text wizard when you run it in a terminal, and
+installs with no questions when you give it `--yes`. This repository builds that file from released parts and holds
+everything specific to WayPointMU (`packages/WayPointMU/installer.lua`). The installer framework itself is
+[lsinst](https://github.com/waypointmu/lsinst) and knows nothing about WayPointMU.
+
+Windows and macOS: the desktop client has its own installers on the
+[client's releases](https://github.com/waypointmu/waypointmu-client/releases). This file is Linux only.
+
+---
+
+## Installing it
+
+1. Download `WayPointMU-Setup` from the [latest release](https://github.com/waypointmu/waypointmu-installer/releases)
+   (pre-releases are betas). Optionally check it against `SHA256SUMS` on the same page: `sha256sum -c SHA256SUMS`.
+2. Make it executable once, and run it.
+
+```sh
+chmod +x WayPointMU-Setup
+./WayPointMU-Setup                  # the text wizard (or the graphical one, if started from a desktop)
+```
+
+| How you run it | What you get |
+|---|---|
+| double-click it in a file manager | the graphical wizard (your file manager may ask you to allow running it) |
+| `./WayPointMU-Setup` | the full-screen text wizard |
+| `./WayPointMU-Setup --gui` | the graphical wizard, from a terminal |
+| `./WayPointMU-Setup --front plain` | one question per line (works anywhere, over `ssh` too) |
+| `./WayPointMU-Setup --yes` | no questions: the defaults, for you only |
+
+Unattended, for scripts and for testing:
+
+```sh
+./WayPointMU-Setup --yes                                  # you only, the recommended components
+./WayPointMU-Setup --yes --component tui                  # the terminal client and the libraries it needs
+./WayPointMU-Setup --yes --exclude lib-object-editor      # leave one thing out
+./WayPointMU-Setup --yes --offline                        # use the libraries inside the file, fetch nothing
+./WayPointMU-Setup --yes --prefix ~/apps/waypointmu --no-add-path
+sudo ./WayPointMU-Setup --yes --scope global              # everyone, under /usr/local
+./WayPointMU-Setup --dry-run --json                       # show what would happen and change nothing
+./WayPointMU-Setup --help                                 # every option
+```
+
+Components: `gui` (desktop client), `tui` (terminal client), and the libraries `lib-tf-lib`, `lib-cairn-tf`, `lib-help`
+and `lib-object-editor`. Whatever a component needs comes with it.
+
+**After installing**: open a *new* terminal and type `wpmu`. The installer adds `~/.local/bin` to your `PATH` in a
+marked block in `~/.profile` and `~/.bashrc` (or the equivalent for zsh and fish); a terminal that was already open
+needs `source ~/.bashrc`. The desktop client is in your application menu as WaypointMU, or `waypointmu-client`.
+
+**Uninstalling**:
+
+```sh
+./WayPointMU-Setup uninstall --app org.waypointmu --yes                 # a user install
+sudo ./WayPointMU-Setup uninstall --app org.waypointmu --scope global --yes
+```
+
+It removes what it installed, the libraries it installed and its `PATH` blocks. It keeps your own settings, worlds and
+scripts in `~/.wpmu`.
+
+Where everything goes is in [`packages/WayPointMU/LAYOUT.md`](packages/WayPointMU/LAYOUT.md); what the installer does,
+option by option, in [`packages/WayPointMU/README.md`](packages/WayPointMU/README.md).
+
+---
+
+## Testing it
+
+This is a beta. The most useful things to try, on any distribution you have:
+
+1. **A user install with the defaults**, by double-click and from a terminal (`./WayPointMU-Setup`). Then, in a new
+   terminal, `wpmu` starts without errors, and `wpmu --paths` and `wpmu --libs` show libraries under `~/.wpmu/pkgs`.
+2. **The desktop client** starts from the menu. Connect to a MU\* you have a character on. With a MUSH (PennMUSH,
+   CobraMUSH, TinyMUX, TinyMUSH, RhostMUSH...) the Object Editor button appears in the top bar, or type `/objedit`; `Ctrl-T`
+   in it opens an object (`me`, `here`, `#123`).
+3. **A global install** (`sudo ... --scope global`), then use `wpmu` from a *different* account: it should find the
+   libraries in `/usr/local/share/waypointmu` without copying them into that account's home.
+4. **Uninstall**, then look for leftovers: `~/.local/bin/wpmu`, `~/.local/lib/wpmu`, `~/.wpmu/pkgs`, a `lsinst path`
+   block in `~/.profile` or `~/.bashrc`. Only your own files in `~/.wpmu` should remain.
+5. **Offline**: `--offline`, and with the network off.
+
+### Reporting a problem
+
+Open an [issue](https://github.com/waypointmu/waypointmu-installer/issues) with:
+
+```sh
+./WayPointMU-Setup --version
+cat /etc/os-release | head -3; echo "$XDG_SESSION_TYPE $XDG_CURRENT_DESKTOP"
+cat ~/.cache/lsinst/org.waypointmu.log          # why an install failed or a double-click did nothing
+wpmu --paths                                     # where wpmu looks, if the problem is after the install
+```
+
+and what you did, what you expected and what happened (a screenshot helps for the graphical wizard or the client).
+Problems in the clients themselves belong in [waypointmu-client](https://github.com/waypointmu/waypointmu-client/issues)
+and [wpmu](https://github.com/waypointmu/wpmu/issues); if you are not sure, here is fine.
+
+### Known issues in this beta
+
+* A terminal that was open before the install does not have `wpmu` on its `PATH` until you open a new one or run
+  `source ~/.bashrc`.
+* If you install, then install again from a shell that already has `~/.local/bin` on its `PATH`, and then uninstall,
+  the `PATH` lines in `~/.profile` / `~/.bashrc` are left behind (a harmless line pointing at a folder that is gone).
+  A first install followed by an uninstall is clean. This is being fixed in lsinst.
+* In the desktop client `Ctrl-E` from the terminal input line does not open the Object Editor; `/objedit` and
+  `View > Object Editor` do.
+* Only x86-64 is built. Wayland sessions have had little testing.
+
+### Trying it on a throwaway desktop (Docker)
+
+Nothing to install on your machine but Docker. The same checks, in a clean Ubuntu:
+
+```sh
+# the unattended tests (user and global installs, a second run, uninstall, the PATH check), as a plain account / root
+docker run --rm --platform linux/amd64 -v "$PWD/dist:/dist:ro" -v "$PWD/test:/t:ro" ubuntu:24.04 sh -c \
+  'useradd -m tester; install -m755 /dist/WayPointMU-Setup /opt/WayPointMU-Setup; /t/unattended.sh user && /t/unattended.sh global'
+```
+
+(`dist/WayPointMU-Setup` is what `scripts/build.sh` makes; to test a downloaded release instead, put the file in `dist/`.)
+
+For the graphical wizard and the desktop client you want a real desktop. This starts a KDE (or `xfce`, `openbox`)
+desktop you connect to with any RDP client, with the installer on its Desktop and in `~/Downloads`:
+
+```sh
+test/desktop/run.sh kde                              # uses dist/WayPointMU-Setup
+test/desktop/run.sh kde ~/Downloads/WayPointMU-Setup # or the file you downloaded
+sdl-freerdp /v:127.0.0.1:3389 /u:abc /p:abc /cert:ignore /size:1280x800 /dynamic-resolution   # or xfreerdp, or mstsc
+docker rm -f wpmu-installer-desktop                  # when you are done
+```
+
+Log in as `abc` / `abc`, double-click the installer on the Desktop, and try the list above. (On an Apple-silicon Mac the
+container is x86-64 under emulation: slow, and KDE's window manager may crash once at start; that is the emulation.)
+
+`test/gui-install.sh` runs the graphical parts of an install under `xvfb-run` and is what CI uses; it also checks that
+the desktop client adopts the Object Editor and `wpmu` leaves it alone.
+
+---
+
+## Working on it
+
+### What it is made of
 
 `versions.env` names each part, and a release of this repository bakes exactly those:
 
 | Part | From |
 |---|---|
-| the framework: `lsinst` (console) and `lsinst-gui` (the wizard) | a release of `waypointmu/lsinst` |
-| `wpmu` and its scripts | a release of `waypointmu/wpmu` |
-| the desktop client | a release of `waypointmu/waypointmu-client` |
-| `gmcpkg`, the package tool the installer carries | built from the commit named in `versions.env` |
-| seed libraries and the trust root | `waypointmu/waypointmu-packages` (each signature is checked against the root) |
+| the framework: `lsinst` (console) and `lsinst-gui` (the wizard) | a release of [`waypointmu/lsinst`](https://github.com/waypointmu/lsinst) |
+| `wpmu` and its scripts | a release of [`waypointmu/wpmu`](https://github.com/waypointmu/wpmu) |
+| the desktop client | a release of [`waypointmu/waypointmu-client`](https://github.com/waypointmu/waypointmu-client) |
+| `gmcpkg`, the package tool the installer carries | built from the commit named in `versions.env` ([`gmcpkg`](https://github.com/waypointmu/gmcpkg)) |
+| seed libraries and the trust root | [`waypointmu/waypointmu-packages`](https://github.com/waypointmu/waypointmu-packages) (each signature is checked against the root) |
 
-## Building
-
-```sh
-GH_TOKEN=... scripts/build.sh        # Linux; needs gh and go; the result is dist/WayPointMU-Setup
+```
+versions.env                      the pins
+scripts/build.sh                  fetch the parts, verify them, bake dist/WayPointMU-Setup
+packages/WayPointMU/installer.lua the script: components, libraries, options, theme, hooks
+packages/WayPointMU/LAYOUT.md     where files go, how wpmu finds them
+packages/WayPointMU/trust/        the public root the libraries are verified against
+test/unattended.sh                user / global install, second run, uninstall, PATH, run inside a distro container
+test/gui-install.sh               the desktop client and Object Editor install, under a display
+test/desktop/                     the KDE-over-RDP desktop for trying it by hand (run.sh)
+.github/workflows/release.yml     build, test, and publish on a tag
 ```
 
-To take newer parts, change `versions.env`, push, and tag:
+Everything WayPointMU-specific stays in `installer.lua`; `lsinst` has a test that fails if it learns the product's name.
+How a script is written (`installer.component`, `ctx:write_file`, `ctx:at_uninstall`, the hooks) is in lsinst's
+[`docs/SCRIPTING.md`](https://github.com/waypointmu/lsinst/blob/main/docs/SCRIPTING.md).
+
+### Building
+
+Needs Linux, `gh` (logged in: `gh auth login`, or `GH_TOKEN` set), `go`, `tar`, and checkouts of `gmcpkg` and
+`waypointmu-packages` beside this folder (or `GMCPKG_SRC` / `PACKAGES_DIR`):
 
 ```sh
-git tag v0.3.1-beta.2 && git push origin v0.3.1-beta.2     # CI builds, tests and publishes the installer
+git clone https://github.com/waypointmu/gmcpkg ../gmcpkg
+git clone https://github.com/waypointmu/waypointmu-packages ../waypointmu-packages
+scripts/build.sh            # the result is dist/WayPointMU-Setup, with SHA256SUMS and CONTENTS.txt
 ```
 
-`test/unattended.sh user` runs a user install of the built file, a second run over it, a partial install and the
-uninstall. `packages/WayPointMU/README.md` and `LAYOUT.md` describe what the installer does and where files go.
+On a Mac, or any machine without a recent Go (gmcpkg needs the Go its `go.mod` names, 1.27 at the moment), run it in
+a container (the baker is the Linux `lsinst`; the checkouts above sit beside this folder):
 
-`waypointmu/lsinst` is private for now, so CI needs the repository secret `LSINST_TOKEN` (a token that can read its
-releases). The other parts are public.
+```sh
+docker run --rm -e GH_TOKEN="$(gh auth token)" -e GOFLAGS=-buildvcs=false -v "$PWD/..:/w" -w /w/waypointmu-installer \
+  golang:1.27 sh -c 'apt-get update -qq && apt-get install -y -qq gh >/dev/null && scripts/build.sh'
+```
+
+Two builds of the same pins do the same thing but are not guaranteed to be byte-identical; the checksum that counts is
+the one published with a release.
+
+Each downloaded release is checked against its `SHA256SUMS` (or the digest GitHub recorded for it), the libraries'
+signatures are checked against `trust/`, and the script's version lines are set from the pins.
+
+### Taking newer parts, and releasing
+
+1. A part has a new release (a tag on its repository, with its CI done): change its line in `versions.env`; for a library,
+   change `SEED_LIBS` too (the file must be in `waypointmu-packages/packages/`). Keep `installer.lua`'s seed names in step.
+2. `scripts/build.sh`, then run the tests above.
+3. Commit, push, and tag; the tag is the desktop client's version:
+
+```sh
+git tag v0.3.1-beta.6 && git push origin v0.3.1-beta.6
+```
+
+CI (`.github/workflows/release.yml`) builds the installer from the pins, runs `test/unattended.sh user` and
+`test/gui-install.sh` under xvfb, and publishes `WayPointMU-Setup`, `SHA256SUMS` and `CONTENTS.txt` on the release
+(a tag with a dash is a pre-release). Run by hand from the Actions tab it builds and tests and keeps the file as an
+artifact. Every part is public, so no secrets are needed.
+
+### Where the other things are made
+
+* Libraries (`tf-lib`, `cairn-tf`, `help`, `object-editor-client`) are built, signed and published by
+  [`package-sources`](https://github.com/waypointmu/package-sources) into
+  [`waypointmu-packages`](https://github.com/waypointmu/waypointmu-packages). This repository only carries a copy.
+* The clients are released from their own repositories by their own tags.
+* The installer framework is [lsinst](https://github.com/waypointmu/lsinst); a framework problem (the wizard, `PATH`
+  handling, the install record) is fixed there and picked up by changing `LSINST_TAG`.
+
+## License
+
+GPL-3.0-or-later, like the clients. See `LICENSE`. lsinst, the framework, is MIT.

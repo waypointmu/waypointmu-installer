@@ -5,8 +5,6 @@
 #   git tag v0.3.1-beta.2 && git push origin v0.3.1-beta.2
 #
 # Tags with a dash are pre-releases. Run by hand from the Actions tab it builds and tests, and keeps the file as an artifact.
-#
-# waypointmu/lsinst is private: a repository secret LSINST_TOKEN (a token that can read its releases) is needed until it is public.
 name: release
 
 on:
@@ -26,7 +24,7 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     env:
-      GH_TOKEN: ${{ secrets.LSINST_TOKEN || github.token }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - name: What it is built from
