@@ -107,4 +107,6 @@ echo "== baking"
   --runtime "$ls_dir/lsinst-linux-amd64" --gui "$ls_dir/lsinst-gui-linux-amd64" \
   --platform linux/amd64 --force
 "$lsinst" inspect-bundle "$out/WayPointMU-Setup" > "$out/CONTENTS.txt"
-(cd "$out" && sum WayPointMU-Setup > SHA256SUMS && cat SHA256SUMS)
+# the same file in a tarball, which keeps the executable bit (a browser download of the bare file does not)
+(cd "$out" && chmod 755 WayPointMU-Setup && tar -czf WayPointMU-Setup.tar.gz WayPointMU-Setup)
+(cd "$out" && sum WayPointMU-Setup WayPointMU-Setup.tar.gz > SHA256SUMS && cat SHA256SUMS)

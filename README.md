@@ -36,13 +36,26 @@ Windows and macOS: the desktop client has its own installers on the
 
 ## Installing it
 
-1. Download `WayPointMU-Setup` from the [latest release](https://github.com/waypointmu/waypointmu-installer/releases)
-   (pre-releases are betas). Optionally check it against `SHA256SUMS` on the same page: `sha256sum -c SHA256SUMS`.
-2. Make it executable once, and run it.
+1. Download it from the [releases page](https://github.com/waypointmu/waypointmu-installer/releases) (these are betas, so
+   they are marked pre-release): either `WayPointMU-Setup`, or `WayPointMU-Setup.tar.gz` (the same file in a tarball,
+   which keeps it executable). Optionally check it against `SHA256SUMS` on the same page: `sha256sum -c SHA256SUMS`.
+2. Make it executable (once, if you took the bare file), and run it.
 
 ```sh
 chmod +x WayPointMU-Setup
 ./WayPointMU-Setup                  # the text wizard (or the graphical one, if started from a desktop)
+```
+
+Or in one go from a terminal (this is the current beta; see the releases page for newer ones):
+
+```sh
+curl -fLO https://github.com/waypointmu/waypointmu-installer/releases/download/v0.3.1-beta.8/WayPointMU-Setup \
+  && chmod +x WayPointMU-Setup && ./WayPointMU-Setup
+```
+
+```sh
+curl -fL https://github.com/waypointmu/waypointmu-installer/releases/download/v0.3.1-beta.8/WayPointMU-Setup.tar.gz | tar xz \
+  && ./WayPointMU-Setup
 ```
 
 ### Ways to run it

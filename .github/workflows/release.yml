@@ -68,6 +68,7 @@ jobs:
           name: WayPointMU-Setup
           path: |
             dist/WayPointMU-Setup
+            dist/WayPointMU-Setup.tar.gz
             dist/SHA256SUMS
             dist/CONTENTS.txt
           if-no-files-found: error
