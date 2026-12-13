@@ -295,7 +295,7 @@ signatures are checked against `trust/`, and the script's version lines are set 
    "update" offer compares), commit, push, and tag it:
 
 ```sh
-git tag v0.3.1-beta.7 && git push origin v0.3.1-beta.7     # v<INSTALLER_VERSION>
+git tag v0.3.1-beta.8 && git push origin v0.3.1-beta.8     # v<INSTALLER_VERSION>
 ```
 
 CI (`.github/workflows/release.yml`) builds the installer from the pins, runs `test/unattended.sh user`,
