@@ -49,12 +49,12 @@ chmod +x WayPointMU-Setup
 Or in one go from a terminal (this is the current alpha; see the releases page for newer ones):
 
 ```sh
-curl -fLO https://github.com/waypointmu/waypointmu-installer/releases/download/v0.4.0-alpha.1/WayPointMU-Setup \
+curl -fLO https://github.com/waypointmu/waypointmu-installer/releases/download/v0.4.0-alpha.2/WayPointMU-Setup \
   && chmod +x WayPointMU-Setup && ./WayPointMU-Setup
 ```
 
 ```sh
-curl -fL https://github.com/waypointmu/waypointmu-installer/releases/download/v0.4.0-alpha.1/WayPointMU-Setup.tar.gz | tar xz \
+curl -fL https://github.com/waypointmu/waypointmu-installer/releases/download/v0.4.0-alpha.2/WayPointMU-Setup.tar.gz | tar xz \
   && ./WayPointMU-Setup
 ```
 
