@@ -46,15 +46,15 @@ chmod +x WayPointMU-Setup
 ./WayPointMU-Setup                  # the text wizard (or the graphical one, if started from a desktop)
 ```
 
-Or in one go from a terminal (this is the current beta; see the releases page for newer ones):
+Or in one go from a terminal (this is the current alpha; see the releases page for newer ones):
 
 ```sh
-curl -fLO https://github.com/waypointmu/waypointmu-installer/releases/download/v0.3.1-beta.8/WayPointMU-Setup \
+curl -fLO https://github.com/waypointmu/waypointmu-installer/releases/download/v0.4.0-alpha.1/WayPointMU-Setup \
   && chmod +x WayPointMU-Setup && ./WayPointMU-Setup
 ```
 
 ```sh
-curl -fL https://github.com/waypointmu/waypointmu-installer/releases/download/v0.3.1-beta.8/WayPointMU-Setup.tar.gz | tar xz \
+curl -fL https://github.com/waypointmu/waypointmu-installer/releases/download/v0.4.0-alpha.1/WayPointMU-Setup.tar.gz | tar xz \
   && ./WayPointMU-Setup
 ```
 
