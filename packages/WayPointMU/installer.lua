@@ -168,10 +168,10 @@ local LIBS = {
     required = true, desc = "The TinyFugue standard library both clients are built on." },
   { name = "cairn-tf", title = "Cairn TF Library", seed = "cairn-tf-0.1.4.mudcpk", version = "0.1.4",
     required = true, desc = "WayPointMU's own TF library: the boot layer and panel keys of both clients." },
-  { name = "help", title = "Help Library", seed = "help-0.2.3.mudcpk", version = "0.2.3",
+  { name = "help", title = "Help Library", seed = "help-0.2.4.mudcpk", version = "0.2.4",
     default = true, desc = "The help topics shown by wpmu and the desktop client." },
   { name = "object-editor-client", id = "lib-object-editor", title = "Object Editor",
-    seed = "object-editor-client-1.1.6.mudcpk", version = "1.1.6", default = true, gui = true,
+    seed = "object-editor-client-1.2.0.mudcpk", version = "1.2.0", default = true, gui = true,
     platform = "waypointmu-client", depends = { "gui" },
     desc = "Edit MUSH objects, attributes and code in a window of the desktop client." },
 }
