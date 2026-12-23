@@ -1,6 +1,6 @@
 # WayPointMU Windows installer: requirements
 
-Status: draft for review. Nothing here is published. Builds run on a Windows CI runner; live tests run on a Windows VM.
+Status: draft for review; sections 1 to 9 are the agreed design, section 10 records what the first WiX implementation decided and what is deferred. Nothing here is published. Builds run on a Windows CI runner; live tests run on a Windows VM. The NSIS build (`packages/windows/WayPointMU.nsi`, `scripts/build-windows.sh`) stays on the branch for reference.
 
 ## 1. Goals
 
@@ -84,3 +84,68 @@ Upgrade: over an existing install (WiX MSI or the NSIS build) the install folder
 - WebView2 bootstrapper: its download URL is Microsoft's and can change; the hash must be re-checked each release.
 - Client CI publishes only the Wails setup for Windows; a bare `WaypointMU.exe` asset (or an MSI) would simplify this.
 - Custom bootstrapper (WPF) for the selection tree: decision after the themed WixStdBA prototype.
+
+## 10. WiX implementation (first cut): decisions, schema, what is deferred
+
+Sources: `packages/windows-wix/` (`Bundle.wxs`, `Client.wxs`, `Library.wxs`, `theme/`, `components.json`), `scripts/windows-manifest.py`, `scripts/build-windows-wix.sh` (and `.ps1`), `.github/workflows/windows-wix.yml`. Status: the sources pass `wix build` parsing and validation on macOS as far as that host allows (see the README note); **none of it has been built to an .exe/.msi or run on Windows yet.**
+
+### 10.1 Identities (stable for ever; never change them)
+
+| What | Value |
+|---|---|
+| Client MSI UpgradeCode | `1DC3ADE4-1B6F-40E5-A897-FC2DCE6CA365` |
+| Bundle (Burn) UpgradeCode | `A4DFB9F7-5CF8-46A9-BCEC-8FE854D2F45D` |
+| Library MSI UpgradeCode | per library, `uuid5(5d3f6a0e-8e0b-4e57-9a63-0f8f9a1b7c21, "waypointmu-library:<name>")`, computed by the script |
+| Install folder | `%ProgramFiles%\itsnotyoutoday\WaypointMU` (client `waypointmu-client.exe`, libraries in `libs\`) |
+| Install record | `HKLM\SOFTWARE\itsnotyoutoday\WaypointMU` value `InstallDir` (64-bit view), written by the client MSI |
+| NSIS-era key | `HKLM\...\Uninstall\itsnotyoutodayWaypointMU` (`InstallLocation`), detected by the bundle and the client MSI |
+
+### 10.2 Shape of the chain
+
+`WayPointMU-Setup-<version>.exe` (Burn bundle, WixStdBA, branded) carries only the theme and the baked manifest. At install time it downloads and hash-checks, in order:
+
+1. **WebView2 Runtime**, Microsoft's Evergreen bootstrapper (`https://go.microsoft.com/fwlink/p/?LinkId=2124703`), only if neither registry location of the NSIS script has it (`DetectCondition`). Risk: the URL is Microsoft's and the file behind it changes; the hash baked at build time then no longer matches and the prerequisite fails (Burn refuses it). Re-run the build to re-bake; a robust fix is hosting a pinned copy. Authenticode of the file is not additionally checked (Burn checks the hash only).
+2. **Client MSI** (`WayPointMU-Client-<ver>.msi`): per machine, x64. Built in CI from `WaypointMU.exe` taken out of the released Wails setup with 7z (installed as `waypointmu-client.exe`). Shortcuts "WaypointMU" in the Start menu and on the desktop. A `MajorUpgrade` with `AllowSameVersionUpgrades` (prereleases differ only in the 4th field). Refuses to run while the client is running (`tasklist` check; plus Windows Installer's files-in-use handling). On an older NSIS/Wails install the MSI runs that install's `uninstall.exe /S _?=<dir>` first (it keeps `%APPDATA%\WaypointMU`) and installs into the same folder. The MSI never touches `%APPDATA%\WaypointMU`. It hides its own Add/Remove entry (`ARPSYSTEMCOMPONENT`); the bundle's entry is the one to uninstall.
+3. **One small MSI per library** (`lib-<name>-<ver>.msi`), built in CI around the unchanged, gmcpkg-verified `.mudcpk`, which it copies into `<install>\libs`. Burn can only chain installer packages, so a bare `.mudcpk` cannot be a payload; the MSI is the wrapper. The `.mudcpk` still carries its own signature, which the client checks.
+
+Selection is by bundle variables `OPT_<name>` (dashes become underscores): required libraries have none and always install; a library's `InstallCondition` is `OPT_<itself> OR OPT_<each library that needs it, transitively>`, **generated from each package's `mudpackage.json` `requires`**, so ticking Chat also installs Layout Core and Art Kit even though WixStdBA cannot show that. Unattended: `WayPointMU-Setup-<v>.exe /quiet OPT_waypoint_chat=1`.
+
+Versions: the Burn bundle and the MSIs use a.b.c.d, from the installer/client version: `0.4.5-beta.3` is `0.4.5.3`, `0.4.5-rc.1` is `0.4.5.20001`, `0.4.5` is `0.4.5.65535` (a release sorts above its prereleases).
+
+### 10.3 Manifest schema (`manifest.json`, schema 1)
+
+Written by `scripts/windows-manifest.py manifest` from `versions.env` (CLIENT_TAG, SEED_LIBS, INSTALLER_VERSION), the client's GitHub release, the signed registry checkout and the MSI files the build just made. Never edited by hand. The same run writes the WiX includes the bundle bakes (`manifest-defines.wxi`, `manifest-vars.wxi`, `manifest-chain.wxi`), so bundle and manifest cannot differ; `check` re-hashes the files after the bundle is built.
+
+```
+{ "schema": 1,
+  "installer": { "version": "0.4.5-beta.3", "bundle_version": "0.4.5.3" },
+  "generated_at": "...Z", "generated_by": "scripts/windows-manifest.py",
+  "base_url": "https://github.com/waypointmu/waypointmu-installer/releases/download/v0.4.5-beta.3",
+  "components": [
+    { "id": "client", "kind": "client|library|prerequisite", "title": "...", "version": "...",
+      "url": "<base_url>/<file>", "file": "...", "size": 1234,
+      "sha256": "<hex>", "sha512": "<hex>",     # sha256 is the published checksum; Burn itself verifies SHA-512
+      "requires": ["<component id>", ...],       # from the package's mudpackage.json, closed over by the build
+      "default_on": true, "required": true,
+      # library only: "group", "description", "package": { "file", "sha256", "registry_url", "registry_commit" }
+      # client only:  "source": { "release", "asset", "asset_sha256", "exe_sha256" }
+      # webview2:     "install_only_if_missing": true, "note": "..." } ] }
+```
+
+`url`/`sha256` describe the MSI Burn downloads. `package.sha256` is the hash of the `.mudcpk` inside it (the registry's own file), and `registry_url` is where that file lives in the registry at the commit the build used (that commit must be pushed to be reachable). Groups and the required/default-on sets are in `components.json` (Standard: tf-lib, cairn-tf required; Core: help, object-editor-client, layout-core, waypoint-art-kit default on; Widgets: the rest optional).
+
+### 10.4 Look and what WixStdBA can and cannot do
+
+Done: dark theme in the client palette (`--bg`, `--ui-panel`, `--ui-accent` ...; Segoe UI), left panel with the client's own icon, a license page (GPL text from `LICENSE` as RTF, accept box), an Options page with the install folder and one check box per optional library labelled with what it needs, a progress page, repair/uninstall page, success/failure pages; images generated by `scripts/windows-wix-assets.py` from the client's `appicon.png`.
+
+Cannot (WixStdBA): a Visual-Studio-style tree; selecting or greying dependent items as you click (dependencies are enforced at install time by the generated conditions, not shown in the UI); the package-selection check boxes' binding to variables is believed to work through the control name but **must be verified on the VM** (if not, defaults still apply and optional libraries are only installable through `OPT_*` on the command line); per-component download progress and sizes; the repository list and "newer packages available" notice; skinned buttons and check boxes (they stay native Windows controls); the "newer manifest online" choice. These need the custom bootstrapper application designed in `docs/windows/CUSTOM-BA.md`.
+
+### 10.5 Deferred / not done
+
+- Custom bootstrapper application (WPF/C#): designed, not implemented.
+- Online manifest channel (a newer `manifest.json` than the baked one): needs the custom BA; where it is hosted is undecided (section 9).
+- Authenticode signing of the bundle and MSIs: no certificate; no signing step runs. The workflow output is unsigned.
+- `wpmu`: no Windows build exists; the installer does not include it.
+- The per-user `HKCU\Software\Classes\AppUserModelId\WaypointMU` toast key the NSIS uninstaller deleted: a per-machine MSI cannot reach other users' hives, so it is left (harmless).
+- Checking the WebView2 bootstrapper's Authenticode signature (the NSIS script did): Burn checks the baked hash instead.
+- Everything in section 8 (live tests). Known unknowns until then: WixQuietExec command lines (running check, legacy uninstall), Burn InstallCondition with `OPT_*` after a Modify, Burn's SHA-512 matching the manifest's `sha512` field (the file is hashed by WiX from the same bytes), and the check box binding.
