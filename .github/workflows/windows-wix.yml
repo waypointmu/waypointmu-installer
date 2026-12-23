@@ -1,5 +1,5 @@
 # Builds the WiX Windows installer (docs/windows/REQUIREMENTS.md): a small Burn bootstrapper WayPointMU-Setup-<version>.exe,
-# the client MSI, one MSI per library, manifest.json and SHA256SUMS. Runs by hand only (workflow_dispatch): no push, tag or
+# the client MSI, one MSI per library, manifest.json and SHA256SUMS. Runs on pushes to the branch windows-wix (so it can be tested before it is on main) and by hand; no tag or
 # pull_request trigger, so tagging this repository never starts it. Everything is kept as a workflow artifact; it is attached to
 # a release ONLY if release_tag is given, and that release must already exist (this workflow never creates one).
 # Not signed: there is no Authenticode certificate yet (SmartScreen will warn). The bundle's download URLs point at the
@@ -8,6 +8,13 @@
 name: windows-wix
 
 on:
+  push:
+    branches: [windows-wix]
+    paths:
+      - 'packages/windows-wix/**'
+      - 'scripts/windows-*'
+      - 'scripts/build-windows-wix.*'
+      - '.github/workflows/windows-wix.yml'
   workflow_dispatch:
     inputs:
       release_tag:
@@ -47,6 +54,9 @@ jobs:
         with:
           repository: waypointmu/waypointmu-packages
           path: deps/waypointmu-packages
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
       - uses: actions/setup-go@v5
         with:
           go-version-file: deps/gmcpkg/go.mod
@@ -60,9 +70,9 @@ jobs:
           export PATH="$USERPROFILE/.dotnet/tools:$PATH"
           wix extension add -g WixToolset.BootstrapperApplications.wixext/5.0.2
           wix extension add -g WixToolset.Util.wixext/5.0.2
+          wix extension add -g WixToolset.UI.wixext/5.0.2
+          wix extension list -g
           wix --version
-      - name: Install 7-Zip
-        run: choco install 7zip --no-progress -y
       - name: Build the installer
         env:
           GMCPKG_SRC: ${{ github.workspace }}/deps/gmcpkg
