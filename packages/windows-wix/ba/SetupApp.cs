@@ -258,16 +258,20 @@ namespace WpmuBA
                 if (!string.IsNullOrWhiteSpace(folder)) eng.SetVariableString("InstallFolder", folder.Trim(), false);
             }
             Log("plan " + action);
-            eng.Plan(action);
+            try { eng.Plan(action); } catch (Exception ex) { Log("plan: " + ex); Fail("Setup could not plan the installation: " + ex.Message); }
         }
 
         protected override void OnPlanComplete(PlanCompleteEventArgs e)
         {
             base.OnPlanComplete(e);
             if (e.Status < 0) { Fail("Setup could not plan the installation (0x" + e.Status.ToString("x") + ")."); return; }
-            IntPtr h = IntPtr.Zero;
-            if (form != null) form.Invoke(new Action(() => h = form.Handle));
-            eng.Apply(h);
+            try
+            {
+                IntPtr h = GetDesktopWindow();   // Burn refuses a null parent window, also for /quiet
+                if (form != null) form.Invoke(new Action(() => h = form.Handle));
+                eng.Apply(h);
+            }
+            catch (Exception ex) { Log("apply: " + ex); Fail("Setup could not start the installation: " + ex.Message); }
         }
 
         protected override void OnApplyBegin(ApplyBeginEventArgs e) { base.OnApplyBegin(e); }
@@ -441,8 +445,11 @@ namespace WpmuBA
         }
 
         // ----------------------------------------------------------------- results
+        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr GetDesktopWindow();
+
         private void Fail(string message)
         {
+            RollbackLibs();
             failure = message;
             if (exitCode == 0) exitCode = cancelled ? 1223 : 1603;
             Post(() => { if (form != null) form.ShowDone(false, message); else { finished = true; quit.Set(); } });
