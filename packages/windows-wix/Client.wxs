@@ -35,7 +35,7 @@
          That one's uninstall key (itsnotyoutodayWaypointMU) has NO InstallLocation, so it is found by its
          UninstallString (a quoted path to uninstall.exe) or, failing that, by uninstall.exe in the default folder.
          A value passed on the command line (INSTALLFOLDER=...) beats both. -->
-    <Property Id="LEGACYUNINSTSTR">
+    <Property Id="LEGACYEXE">
       <RegistrySearch Id="LegacyUninstStr32" Root="HKLM" Bitness="always32"
                       Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\itsnotyoutodayWaypointMU"
                       Name="UninstallString" Type="raw" />
@@ -54,7 +54,6 @@
     </Property>
     <!-- the uninstaller to run, quoted: the file found in the default folder, else the registry's own string -->
     <SetProperty Id="LEGACYEXE" Value="&quot;[LEGACYDEFEXE]&quot;" After="AppSearch" Sequence="first" Condition="LEGACYDEFEXE" />
-    <SetProperty Id="LEGACYEXE" Value="[LEGACYUNINSTSTR]" After="AppSearch" Sequence="first" Condition="LEGACYUNINSTSTR AND NOT LEGACYDEFEXE" />
     <SetProperty Id="INSTALLFOLDER" Value="[OWNDIR]" After="AppSearch" Sequence="first" Condition="OWNDIR AND NOT INSTALLFOLDER" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
