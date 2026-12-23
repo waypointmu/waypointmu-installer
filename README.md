@@ -378,6 +378,12 @@ artifact `WayPointMU-Setup-windows`; give `release_tag` (an existing release of 
 uninstaller and the WebView2 step on real Windows; shortcuts and the registry entry. The setup is unsigned
 (SmartScreen will warn). The client's self-update does not use this file (it only updates the macOS disk image so far).
 
+**WiX successor (in progress).** `packages/windows-wix/` is a WiX 5 Burn bundle that replaces this NSIS setup: a small branded
+bootstrapper that downloads and hash-checks the client MSI and one MSI per library from a generated `manifest.json`
+(`scripts/build-windows-wix.sh`, `.github/workflows/windows-wix.yml`). Design, identities, manifest schema and what is
+deferred: `docs/windows/REQUIREMENTS.md` section 10. It has been parsed and validated with `wix build` on macOS only as far as
+that host allows (WiX supports only Windows: the MSI and bundle cannot be bound there) and has not been built or run on Windows.
+
 ## License
 
 GPL-3.0-or-later, like the clients. See `LICENSE`. lsinst, the framework, is MIT.
