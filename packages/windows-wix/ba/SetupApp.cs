@@ -84,18 +84,38 @@ namespace WpmuBA
             Directory.CreateDirectory(Path.Combine(stageRoot, "files"));
             gm = new Gmcpkg(Path.Combine(baDir, "gmcpkg.exe"), Path.Combine(baDir, "gmcp-root-1.json"), Path.Combine(stageRoot, "data"), registryUrl, Log);
             bool wantsLibs = libsEnabled && (action == LaunchAction.Install || action == LaunchAction.Repair || action == LaunchAction.Modify || action == LaunchAction.Unknown);
-            if (wantsLibs) Task.Run(new Action(Discover)); else { discoveryDone = true; }
+            if (!wantsLibs) discoveryDone = true;
 
-            eng.Detect();
+            if (!eng.EvaluateCondition("VersionNT64 AND VersionNT >= v10.0"))
+            {
+                Log("this Windows is older than 10 or not 64-bit");
+                if (display >= Display.Passive) MessageBox.Show("WayPointMU needs 64-bit Windows 10 or later.", "WayPointMU Setup");
+                exitCode = 1603; eng.Quit(exitCode); return;
+            }
             if (display >= Display.Passive)
             {
-                Application.EnableVisualStyles();
-                Application.SetCompatibleTextRenderingDefault(false);
-                form = new MainForm(this);
-                form.FormClosed += (s, e) => { if (!finished) { cancelled = true; if (gm != null) gm.Cancel(); } };
-                Application.Run(form);
+                var ready = new ManualResetEvent(false);
+                var ui = new Thread(() =>
+                {
+                    try
+                    {
+                        Application.EnableVisualStyles();
+                        Application.SetCompatibleTextRenderingDefault(false);
+                        form = new MainForm(this);
+                        form.FormClosed += (s, e) => { if (!finished) { cancelled = true; if (gm != null) gm.Cancel(); } };
+                        ready.Set();
+                        Application.Run(form);
+                    }
+                    catch (Exception e) { Log("window: " + e); exitCode = 1603; ready.Set(); }
+                });
+                ui.SetApartmentState(ApartmentState.STA);
+                ui.Start();
+                ready.WaitOne();
+                if (wantsLibs) Task.Run(new Action(Discover));
+                eng.Detect();
+                ui.Join();
             }
-            else quit.WaitOne();
+            else { if (wantsLibs) Task.Run(new Action(Discover)); eng.Detect(); quit.WaitOne(); }
             try { if (gm != null) gm.Cancel(); } catch { }
             try { Directory.Delete(stageRoot, true); } catch { }
             eng.Quit(exitCode);

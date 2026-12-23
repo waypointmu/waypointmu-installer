@@ -6,7 +6,7 @@ namespace WpmuBA
 {
     internal static class Program
     {
-        [STAThread]
+        // not [STAThread]: the host library initialises COM itself (multithreaded); the window runs on its own STA thread (SetupApp.Run)
         private static int Main()
         {
             try
