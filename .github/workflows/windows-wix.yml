@@ -12,6 +12,7 @@ on:
     branches: [windows-wix, windows-wix-fixes]
     paths:
       - 'packages/windows-wix/**'
+      - 'versions.env'
       - 'scripts/windows-*'
       - 'scripts/build-windows-wix.*'
       - '.github/workflows/windows-wix.yml'
