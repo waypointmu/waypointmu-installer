@@ -92,7 +92,7 @@ installer.component{
   source = {
     provider = "github", repo = "waypointmu/waypointmu-client",
     channels = { stable = "v*-rel", beta = "v*-beta*", alpha = "v*-alpha*" },
-    asset = "waypointmu-client-{version}-linux-{arch}.tar.gz", checksums = "SHA256SUMS",
+    asset = "WaypointMU-{version}-linux-{arch}.tar.gz", checksums = "SHA256SUMS",
   },
   bundled = { path = "payload/client", version = VERSION },
   install = {
@@ -128,7 +128,7 @@ installer.component{
   size = 18 * 1024 * 1024,
   source = {
     provider = "github", repo = "waypointmu/wpmu",
-    channels = { stable = "v*-rel", beta = "v*-beta*", alpha = "v*-alpha*" },
+    channels = { stable = "v*-r.*", beta = "v*-beta*", alpha = "v*-alpha*" },
     asset = "wpmu-{version}-linux-{arch}.tar.gz", checksums = "SHA256SUMS",
   },
   bundled = { path = "payload/wpmu", version = WPMU_VERSION },
