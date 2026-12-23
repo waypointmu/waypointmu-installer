@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  One signed library (.mudcpk) as a tiny MSI, so the Burn bundle can download, hash-check, install, upgrade and remove it
+  as a package of its own. Burn chains only installer packages, so a bare .mudcpk cannot be a payload; this MSI is the
+  wrapper. It puts the unchanged .mudcpk into <install folder>\libs, where the client finds shipped libraries.
+  Built once per library by scripts/build-windows-wix.sh:
+    wix build Library.wxs -arch x64 -d LibId=<name> -d LibTitle=<title> -d LibVersion=<x.y.z> -d LibFile=<path.mudcpk>
+        -d LibFileName=<name-x.y.z.mudcpk> -d LibUpgradeCode=<guid> -o <out>.msi
+  LibUpgradeCode is derived from the library name by the script, so each library has its own stable upgrade identity
+  and a new version replaces the old file.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <?foreach V in LibId;LibTitle;LibVersion;LibFile;LibFileName;LibUpgradeCode?>
+    <?ifndef $(V)?><?error $(V) is not defined (use scripts/build-windows-wix.sh)?><?endif?>
+  <?endforeach?>
+
+  <Package Name="WaypointMU library $(LibTitle)" Manufacturer="itsnotyoutoday" Version="$(LibVersion)"
+           UpgradeCode="$(LibUpgradeCode)" Scope="perMachine" InstallerVersion="500" Compressed="yes" Language="1033">
+    <SummaryInformation Description="WaypointMU library $(LibId) $(LibVersion)" />
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer $(LibTitle) is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <!-- listed under the WayPointMU bundle's entry only -->
+    <Property Id="ARPSYSTEMCOMPONENT" Value="1" />
+
+    <!-- the client MSI records where it put the program; the library goes next to it, in libs\ -->
+    <Property Id="INSTALLFOLDER">
+      <RegistrySearch Id="ClientInstallDir" Root="HKLM" Bitness="always64" Key="SOFTWARE\itsnotyoutoday\WaypointMU"
+                      Name="InstallDir" Type="directory" />
+    </Property>
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="CompanyFolder" Name="itsnotyoutoday">
+        <Directory Id="INSTALLFOLDER" Name="WaypointMU">
+          <Directory Id="LIBSFOLDER" Name="libs" />
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+
+    <Feature Id="Library" Title="$(LibTitle)" Level="1" AllowAdvertise="no">
+      <Component Id="LibraryFile" Directory="LIBSFOLDER" Guid="*" Bitness="always64">
+        <File Id="LibraryMudcpk" Name="$(LibFileName)" Source="$(LibFile)" KeyPath="yes" />
+      </Component>
+    </Feature>
+  </Package>
+</Wix>
