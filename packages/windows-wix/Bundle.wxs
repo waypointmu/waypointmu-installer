@@ -27,6 +27,11 @@
       <bal:WixStandardBootstrapperApplication Theme="rtfLicense"
           ThemeFile="$(GenDir)/thm.xml" LocalizationFile="$(GenDir)/thm.wxl" LicenseFile="$(GenDir)/license.rtf"
           ShowVersion="yes" SuppressRepair="no" />
+      <!-- the theme's images must travel with the bootstrapper application, or the theme fails to load at start
+           (log: "Failed to load image from file ...\.ba\side.png", exit 0x80070057, no window) -->
+      <Payload Name="side.png" SourceFile="$(GenDir)/side.png" />
+      <Payload Name="logo.png" SourceFile="$(GenDir)/logo.png" />
+      <Payload Name="rule.png" SourceFile="$(GenDir)/rule.png" />
     </BootstrapperApplication>
 
     <bal:Condition Message="WayPointMU needs 64-bit Windows 10 or later." Condition="VersionNT64 AND VersionNT &gt;= v10.0" />

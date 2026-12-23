@@ -56,7 +56,7 @@ Rules:
 
 Uninstall: from Add/Remove Programs. Removes the program, shortcuts and libraries installed by the installer. Keeps the user's data folder (`%APPDATA%\WaypointMU`).
 
-Upgrade: over an existing install (WiX MSI or the NSIS build) the install folder is reused and the program replaced in place. The NSIS-era uninstall key is `itsnotyoutodayWaypointMU`; the bootstrapper detects it and upgrades rather than adding a second entry.
+Upgrade: over an existing WiX install the install folder is reused and the program replaced in place (MSI major upgrade). An NSIS/Wails-era install is **migrated**: its uninstaller is run silently first (it keeps `%APPDATA%\WaypointMU` and removes its own Add/Remove entry), then the new client is installed, so there is one entry and no leftovers. That old install's uninstall key `itsnotyoutodayWaypointMU` has an **empty `InstallLocation`** and `DisplayVersion` of the old release, so it is found by its `UninstallString` or by `uninstall.exe` in the default folder, not by version or location. A legacy install in a custom folder is uninstalled and the new client goes to the default folder (or the folder chosen).
 
 ## 6. Branding
 
@@ -81,13 +81,12 @@ Upgrade: over an existing install (WiX MSI or the NSIS build) the install folder
 
 - Authenticode certificate for the bootstrapper and MSIs (SmartScreen warnings without one).
 - Whether the online manifest lives in the installer repository or on the website.
-- WebView2 bootstrapper: its download URL is Microsoft's and can change; the hash must be re-checked each release.
 - Client CI publishes only the Wails setup for Windows; a bare `WaypointMU.exe` asset (or an MSI) would simplify this.
 - Custom bootstrapper (WPF) for the selection tree: decision after the themed WixStdBA prototype.
 
 ## 10. WiX implementation (first cut): decisions, schema, what is deferred
 
-Sources: `packages/windows-wix/` (`Bundle.wxs`, `Client.wxs`, `Library.wxs`, `theme/`, `components.json`), `scripts/windows-manifest.py`, `scripts/build-windows-wix.sh` (and `.ps1`), `.github/workflows/windows-wix.yml`. Status (2026-12-23): the sources now **build on GitHub Actions (windows-latest)** to the client MSI, the 13 library MSIs, the bundle, an offline bundle, `manifest.json` and `SHA256SUMS` (run 51393635377, branch `windows-wix`); **none of it has been run on a Windows machine yet** (install, UI, upgrade and uninstall are untested).
+Sources: `packages/windows-wix/` (`Bundle.wxs`, `Client.wxs`, `Library.wxs`, `theme/`, `components.json`), `scripts/windows-manifest.py`, `scripts/build-windows-wix.sh`, `.github/workflows/windows-wix.yml`. Status (2026-12-23): the sources now **build on GitHub Actions (windows-latest)** to the client MSI, the 13 library MSIs, the bundle, an offline bundle, `manifest.json` and `SHA256SUMS` (run 51393635377, branch `windows-wix`); **none of it has been run on a Windows machine yet** (install, UI, upgrade and uninstall are untested).
 
 ### 10.1 Identities (stable for ever; never change them)
 
@@ -98,13 +97,13 @@ Sources: `packages/windows-wix/` (`Bundle.wxs`, `Client.wxs`, `Library.wxs`, `th
 | Library MSI UpgradeCode | per library, `uuid5(5d3f6a0e-8e0b-4e57-9a63-0f8f9a1b7c21, "waypointmu-library:<name>")`, computed by the script |
 | Install folder | `%ProgramFiles%\itsnotyoutoday\WaypointMU` (client `waypointmu-client.exe`, libraries in `libs\`) |
 | Install record | `HKLM\SOFTWARE\itsnotyoutoday\WaypointMU` value `InstallDir` (64-bit view), written by the client MSI |
-| NSIS-era key | `HKLM\...\Uninstall\itsnotyoutodayWaypointMU` (`InstallLocation`), detected by the bundle and the client MSI |
+| NSIS-era key | `HKLM\...\Uninstall\itsnotyoutodayWaypointMU` (no `InstallLocation`; `UninstallString` is the quoted path to `uninstall.exe`), detected by the client MSI (`LEGACYEXE`) |
 
 ### 10.2 Shape of the chain
 
 `WayPointMU-Setup-<version>.exe` (Burn bundle, WixStdBA, branded) carries only the theme and the baked manifest. At install time it downloads and hash-checks, in order:
 
-1. **WebView2 Runtime**, Microsoft's Evergreen bootstrapper (`https://go.microsoft.com/fwlink/p/?LinkId=2124703`), only if neither registry location of the NSIS script has it (`DetectCondition`). Risk: the URL is Microsoft's and the file behind it changes; the hash baked at build time then no longer matches and the prerequisite fails (Burn refuses it). Re-run the build to re-bake; a robust fix is hosting a pinned copy. Authenticode of the file is not additionally checked (Burn checks the hash only).
+1. **WebView2 Runtime**, Microsoft's Evergreen bootstrapper stub (`https://go.microsoft.com/fwlink/p/?LinkId=2124703`), run only if neither registry location has the runtime (`DetectCondition`). The stub is fetched **at build time and embedded in the bundle** (about 1.7 MB, `Compressed="yes"`, no download URL), because the fwlink always serves the newest stub and a pinned hash of a moving download cannot stay valid. The stub downloads the current runtime from Microsoft when it runs. On Windows the build checks that the stub carries a valid Microsoft Authenticode signature. The online, offline and QA bundles of one build carry the same copy.
 2. **Client MSI** (`WayPointMU-Client-<ver>.msi`): per machine, x64. Built in CI from `WaypointMU.exe` taken out of the released Wails setup with 7z (installed as `waypointmu-client.exe`). Shortcuts "WaypointMU" in the Start menu and on the desktop. A `MajorUpgrade` with `AllowSameVersionUpgrades` (prereleases differ only in the 4th field). Refuses to run while the client is running (`tasklist` check; plus Windows Installer's files-in-use handling). On an older NSIS/Wails install the MSI runs that install's `uninstall.exe /S _?=<dir>` first (it keeps `%APPDATA%\WaypointMU`) and installs into the same folder. The MSI never touches `%APPDATA%\WaypointMU`. It hides its own Add/Remove entry (`ARPSYSTEMCOMPONENT`); the bundle's entry is the one to uninstall.
 3. **One small MSI per library** (`lib-<name>-<ver>.msi`), built in CI around the unchanged, gmcpkg-verified `.mudcpk`, which it copies into `<install>\libs`. Burn can only chain installer packages, so a bare `.mudcpk` cannot be a payload; the MSI is the wrapper. The `.mudcpk` still carries its own signature, which the client checks.
 
@@ -129,7 +128,7 @@ Written by `scripts/windows-manifest.py manifest` from `versions.env` (CLIENT_TA
       "default_on": true, "required": true,
       # library only: "group", "description", "package": { "file", "sha256", "registry_url", "registry_commit" }
       # client only:  "source": { "release", "asset", "asset_sha256", "exe_sha256" }
-      # webview2:     "install_only_if_missing": true, "note": "..." } ] }
+      # webview2:     "embedded": true (no "url": the stub is inside the bundle), "source_url", "install_only_if_missing": true } ] }
 ```
 
 `url`/`sha256` describe the MSI Burn downloads. `package.sha256` is the hash of the `.mudcpk` inside it (the registry's own file), and `registry_url` is where that file lives in the registry at the commit the build used (that commit must be pushed to be reachable). Groups and the required/default-on sets are in `components.json` (Standard: tf-lib, cairn-tf required; Core: help, object-editor-client, layout-core, waypoint-art-kit default on; Widgets: the rest optional).
@@ -147,7 +146,6 @@ Cannot (WixStdBA): a Visual-Studio-style tree; selecting or greying dependent it
 - Authenticode signing of the bundle and MSIs: no certificate; no signing step runs. The workflow output is unsigned.
 - `wpmu`: no Windows build exists; the installer does not include it.
 - The per-user `HKCU\Software\Classes\AppUserModelId\WaypointMU` toast key the NSIS uninstaller deleted: a per-machine MSI cannot reach other users' hives, so it is left (harmless).
-- Checking the WebView2 bootstrapper's Authenticode signature (the NSIS script did): Burn checks the baked hash instead.
 - Everything in section 8 (live tests). Known unknowns until then: WixQuietExec command lines (running check, legacy uninstall), Burn InstallCondition with `OPT_*` after a Modify, Burn's SHA-512 matching the manifest's `sha512` field (the file is hashed by WiX from the same bytes), and the check box binding.
 
 
