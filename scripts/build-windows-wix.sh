@@ -73,6 +73,7 @@ wixrun build "$wx/Bundle.wxs" -arch x64 -ext WixToolset.BootstrapperApplications
   -i "$work/gen" -d GenDir="$work/gen" -d IconFile="$icon" -o "$out/$name"
 
 echo "== outputs"
-cp "$work"/msi/*.msi "$out/"
+for f in "$work"/msi/*.msi; do b=$(basename "$f"); [ -f "$out/$b" ] && cmp -s "$f" "$out/$b" || cp "$f" "$out/$b"; done
+ls -l "$out"
 $py check --manifest "$out/manifest.json" --dir "$out"
 (cd "$out" && sum "$name" manifest.json *.msi > SHA256SUMS && cat SHA256SUMS)
