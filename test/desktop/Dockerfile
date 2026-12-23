@@ -2,7 +2,7 @@
 # BASE is a LinuxServer rdesktop image; DESKTOP=xfce installs XFCE on top of it
 # (used when the ubuntu-xfce image cannot be pulled). DESKTOP=kde expects BASE to be
 # lscr.io/linuxserver/rdesktop:ubuntu-kde, which already has Plasma and Dolphin.
-# Build context: this folder, with the installer copied beside it as WayPointMU-Setup (run.sh does that).
+# Build context: this folder, with the installer copied beside it as WayPointMU-Setup (run.sh does that), and with OLD an older one as WayPointMU-Setup.old.
 ARG BASE=lscr.io/linuxserver/rdesktop:ubuntu-openbox
 FROM ${BASE}
 ARG DESKTOP=openbox
@@ -22,6 +22,6 @@ RUN if [ "$DESKTOP" = xfce ]; then printf '%s\n' '#!/bin/bash' \
 # a real-looking account: the image's user lives in /config, which is not where a person's home is
 RUN mkdir -p /home/abc && chown 1000:1000 /home/abc && usermod -d /home/abc abc
 ENV DESKTOP=${DESKTOP}
-COPY WayPointMU-Setup /defaults/WayPointMU-Setup
+COPY WayPointMU-Setup* /defaults/
 COPY init.sh /custom-cont-init.d/10-installer
-RUN chmod 0755 /defaults/WayPointMU-Setup /custom-cont-init.d/10-installer
+RUN chmod 0755 /defaults/WayPointMU-Setup* /custom-cont-init.d/10-installer

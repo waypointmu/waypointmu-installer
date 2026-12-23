@@ -22,4 +22,12 @@ if [ "$DESKTOP" = openbox ]; then
   mkdir -p $H/.config/openbox
   printf 'pcmanfm %s/Downloads &\nxterm -geometry 90x24+700+80 &\n' "$H" > $H/.config/openbox/autostart
 fi
+# An upgrade test (run.sh with OLD=...): the old installer first, then the new one to run over it.
+if [ -f /defaults/WayPointMU-Setup.old ]; then
+  for d in "$H/Desktop" "$H/Downloads"; do
+    cp /defaults/WayPointMU-Setup.old "$d/WayPointMU-Setup-1-OLD"; chmod 0755 "$d/WayPointMU-Setup-1-OLD"
+    cp /defaults/WayPointMU-Setup "$d/WayPointMU-Setup-2-NEW"; chmod 0755 "$d/WayPointMU-Setup-2-NEW"
+  done
+  rm -f "$H/Desktop/WayPointMU-Setup" "$H/Downloads/WayPointMU-Setup" "$H/Downloads/WayPointMU-Setup-not-executable"
+fi
 chown -R abc:abc "$H"
