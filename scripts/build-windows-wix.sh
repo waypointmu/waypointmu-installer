@@ -28,7 +28,7 @@ while [ $# -gt 0 ]; do
 done
 GMCPKG_SRC=${GMCPKG_SRC:-$here/../gmcpkg}
 PACKAGES_DIR=${PACKAGES_DIR:-$here/../waypointmu-packages}
-WIX=${WIX:-wix}
+WIX=${WIX_EXE:-wix}
 die() { echo "build-windows-wix: $*" >&2; exit 1; }
 sum() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
 command -v python3 >/dev/null || die "python3 is needed"
