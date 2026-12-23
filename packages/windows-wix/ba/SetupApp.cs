@@ -144,8 +144,33 @@ namespace WpmuBA
             try { return eng.ContainsVariable(name) ? eng.GetVariableString(name) : null; } catch { return null; }
         }
 
+        /// <summary>Burn leaves NAME=value words of the command line to the application: set them as variables (a value in quotes may hold spaces).</summary>
+        private void ApplyCommandLine()
+        {
+            var line = cmd.CommandLine ?? "";
+            var words = new List<string>(); var sb = new StringBuilder(); bool q = false;
+            foreach (char c in line)
+            {
+                if (c == '"') { q = !q; continue; }
+                if (char.IsWhiteSpace(c) && !q) { if (sb.Length > 0) { words.Add(sb.ToString()); sb.Clear(); } continue; }
+                sb.Append(c);
+            }
+            if (sb.Length > 0) words.Add(sb.ToString());
+            foreach (var w in words)
+            {
+                int i = w.IndexOf('=');
+                if (i <= 0 || w[0] == '/' || w[0] == '-') continue;
+                var name = w.Substring(0, i); var val = w.Substring(i + 1);
+                if (name == "InstallFolder" || name == "LIBS" || name == "LIBS_SOURCE" || name == "LIBS_FAILTEST" || name.StartsWith("OPT_"))
+                {
+                    try { eng.SetVariableString(name, val, false); Log("command line: " + name + "=" + val); } catch (Exception e) { Log("could not set " + name + ": " + e.Message); }
+                }
+            }
+        }
+
         private void ReadVariables()
         {
+            ApplyCommandLine();
             var src = Var("LIBS_SOURCE"); if (!string.IsNullOrWhiteSpace(src)) registryUrl = src.Trim();
             var l = Var("LIBS"); if (l != null && l.Trim() == "0") libsEnabled = false;
             var f = Var("LIBS_FAILTEST"); forceFail = f != null && f.Trim() == "1";
@@ -255,7 +280,8 @@ namespace WpmuBA
             if (form != null)
             {
                 string folder = null; form.Invoke(new Action(() => folder = form.InstallFolder));
-                if (!string.IsNullOrWhiteSpace(folder)) eng.SetVariableString("InstallFolder", folder.Trim(), false);
+                string def = ""; try { def = eng.FormatString("[InstallFolder]"); } catch { }
+                if (!string.IsNullOrWhiteSpace(folder) && folder.Trim() != def) { eng.SetVariableString("InstallFolder", folder.Trim(), false); Log("install folder " + folder.Trim()); }
             }
             Log("plan " + action);
             try { eng.Plan(action); } catch (Exception ex) { Log("plan: " + ex); Fail("Setup could not plan the installation: " + ex.Message); }
@@ -412,7 +438,9 @@ namespace WpmuBA
         private void Put()
         {
             Directory.CreateDirectory(libsDir);
-            var record = new HashSet<string>(File.Exists(RecordFile) ? File.ReadAllLines(RecordFile).Where(x => x.Trim() != "") : new string[0]);
+            recordBefore = File.Exists(RecordFile) ? File.ReadAllLines(RecordFile) : null;
+            recordTouched = true;
+            var record = new HashSet<string>(recordBefore != null ? recordBefore.Where(x => x.Trim() != "") : new string[0]);
             foreach (var s in staged)
             {
                 var name = s.Id + "-" + s.Version + ".mudcpk";
@@ -425,11 +453,24 @@ namespace WpmuBA
             File.WriteAllLines(RecordFile, record.OrderBy(x => x).ToArray());
         }
 
+        private string[] recordBefore;   // the record as it was before this run put anything (null: there was none)
+
         private void RollbackLibs()
         {
             foreach (var f in addedFiles) { try { File.Delete(f); Log("removed " + f); } catch { } }
-            addedFiles.Clear();
+            if (addedFiles.Count > 0 || recordTouched)
+            {
+                try
+                {
+                    if (recordBefore == null) { if (File.Exists(RecordFile)) File.Delete(RecordFile); }
+                    else File.WriteAllLines(RecordFile, recordBefore);
+                    if (Directory.Exists(libsDir) && !Directory.EnumerateFileSystemEntries(libsDir).Any()) Directory.Delete(libsDir);
+                }
+                catch { }
+            }
+            addedFiles.Clear(); recordTouched = false;
         }
+        private bool recordTouched;
 
         private void RemoveLibs()
         {

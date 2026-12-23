@@ -134,7 +134,7 @@ namespace WpmuBA
             optStatus = Lbl("", 16, 114, 428, 32, 9F, FontStyle.Regular, Dim); optStatus.AccessibleName = "Library help"; p.Controls.Add(optStatus);
             optList = new ListView { Bounds = new Rectangle(16, 148, 428, 200), View = View.Details, CheckBoxes = true, FullRowSelect = true, HeaderStyle = ColumnHeaderStyle.None,
                 BackColor = Panel, ForeColor = Text0, BorderStyle = BorderStyle.FixedSingle, ShowGroups = true, AccessibleName = "Libraries", MultiSelect = false, HideSelection = false };
-            optList.Columns.Add("Library", 250); optList.Columns.Add("Needs", 158);
+            optList.Columns.Add("Library", 230); optList.Columns.Add("Needs", 180);
             optList.ItemCheck += OptItemCheck;
             optList.SelectedIndexChanged += (s, e) => { var l = SelectedLib(); optDesc.Text = l == null ? "" : l.Description; };
             p.Controls.Add(optList);
@@ -153,7 +153,7 @@ namespace WpmuBA
         {
             if (folder.Text == "")
             {
-                try { folder.Text = app.Engine.GetVariableString("InstallFolder"); } catch { }
+                try { folder.Text = app.Engine.FormatString("[InstallFolder]"); } catch { }
             }
             refreshing = true;
             optList.BeginUpdate(); optList.Items.Clear(); optList.Groups.Clear();
@@ -229,7 +229,7 @@ namespace WpmuBA
             progPct = Lbl("0%", 404, 69, 44, 20, 9F, FontStyle.Regular, Dim); p.Controls.Add(progPct);
             progList = new ListView { Bounds = new Rectangle(16, 104, 428, 290), View = View.Details, FullRowSelect = true, HeaderStyle = ColumnHeaderStyle.Nonclickable,
                 BackColor = Panel, ForeColor = Text0, BorderStyle = BorderStyle.FixedSingle, AccessibleName = "Library progress" };
-            progList.Columns.Add("Library", 190); progList.Columns.Add("Version", 70); progList.Columns.Add("Step", 160);
+            progList.Columns.Add("Library", 150); progList.Columns.Add("Version", 62); progList.Columns.Add("Step", 212);
             p.Controls.Add(progList);
             progCancel = Btn("&Cancel", 360, 416, 90, "Cancel");
             progCancel.Click += (s, e) => { progCancel.Enabled = false; SetStatus("Cancelling..."); app.Cancel(); };
