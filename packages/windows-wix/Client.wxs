@@ -98,7 +98,9 @@
       <Custom Action="LegacyUninstallCleanup" After="LegacyUninstall" Condition="LEGACYEXE AND NOT Installed AND NOT REMOVE" />
     </InstallExecuteSequence>
 
-    <Launch Condition="VersionNT64 AND VersionNT &gt;= 1000" Message="WaypointMU needs 64-bit Windows 10 or later." />
+    <!-- 64-bit only here. The Windows 10 check lives in the bundle (Burn sees the real version); Windows Installer
+         reports VersionNT 603 on Windows 11 for a process without a Windows 10 manifest, so a >= 1000 test refused the install. -->
+    <Launch Condition="VersionNT64" Message="WaypointMU needs 64-bit Windows." />
   </Package>
 
   <Fragment>
