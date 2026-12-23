@@ -31,14 +31,13 @@
 
     <bal:Condition Message="WayPointMU needs 64-bit Windows 10 or later." Condition="VersionNT64 AND VersionNT &gt;= v10.0" />
 
-    <!-- install place: the folder of an existing install is reused (this setup's own record, else the NSIS/Wails-era
-         uninstall key itsnotyoutodayWaypointMU); otherwise Program Files. Passed to the client MSI as INSTALLFOLDER. -->
+    <!-- install place: the folder of an existing WiX install is reused (this setup's own record), otherwise Program Files.
+         Passed to the client MSI as INSTALLFOLDER. An NSIS/Wails-era install is NOT searched here: its uninstall key has
+         no InstallLocation. The client MSI finds it (UninstallString / uninstall.exe in the default folder), uninstalls it
+         and installs into the default folder, which is where that setup puts it too. -->
     <Variable Name="InstallFolder" Type="formatted" Value="[ProgramFiles64Folder]itsnotyoutoday\WaypointMU" />
-    <util:RegistrySearch Id="SearchLegacyInstall" Root="HKLM" Bitness="always64" Variable="LegacyInstallDir"
-        Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\itsnotyoutodayWaypointMU" Value="InstallLocation" />
     <util:RegistrySearch Id="SearchOwnInstall" Root="HKLM" Bitness="always64" Variable="OwnInstallDir"
-        Key="SOFTWARE\itsnotyoutoday\WaypointMU" Value="InstallDir" After="SearchLegacyInstall" />
-    <SetVariable Variable="InstallFolder" Value="[LegacyInstallDir]" Condition="LegacyInstallDir" After="SearchOwnInstall" />
+        Key="SOFTWARE\itsnotyoutoday\WaypointMU" Value="InstallDir" />
     <SetVariable Variable="InstallFolder" Value="[OwnInstallDir]" Condition="OwnInstallDir" After="SearchOwnInstall" />
 
     <!-- WebView2 Runtime present? (same two places the NSIS build looked) -->

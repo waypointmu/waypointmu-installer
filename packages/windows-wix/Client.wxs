@@ -31,20 +31,31 @@
     <Property Id="ARPSYSTEMCOMPONENT" Value="1" />
     <Property Id="ARPNOREPAIR" Value="1" />
 
-    <!-- Where an earlier install lives is reused: this MSI's own record first, then the NSIS/Wails-era uninstall key
-         (key itsnotyoutodayWaypointMU, value InstallLocation). The later search wins, so our own record is searched last.
+    <!-- Where an earlier install lives is reused: this MSI's own record first, then the NSIS/Wails-era install.
+         That one's uninstall key (itsnotyoutodayWaypointMU) has NO InstallLocation, so it is found by its
+         UninstallString (a quoted path to uninstall.exe) or, failing that, by uninstall.exe in the default folder.
          A value passed on the command line (INSTALLFOLDER=...) beats both. -->
-    <Property Id="LEGACYDIR">
-      <RegistrySearch Id="LegacyInstallLocation" Root="HKLM" Bitness="always64"
+    <Property Id="LEGACYUNINSTSTR">
+      <RegistrySearch Id="LegacyUninstStr32" Root="HKLM" Bitness="always32"
                       Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\itsnotyoutodayWaypointMU"
-                      Name="InstallLocation" Type="directory" />
+                      Name="UninstallString" Type="raw" />
+      <RegistrySearch Id="LegacyUninstStr64" Root="HKLM" Bitness="always64"
+                      Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\itsnotyoutodayWaypointMU"
+                      Name="UninstallString" Type="raw" />
     </Property>
-    <Property Id="INSTALLFOLDER">
+    <Property Id="LEGACYDEFEXE">
+      <DirectorySearch Id="LegacyDefDir" Path="[ProgramFiles64Folder]itsnotyoutoday\WaypointMU" Depth="0">
+        <FileSearch Id="LegacyDefUninst" Name="uninstall.exe" />
+      </DirectorySearch>
+    </Property>
+    <Property Id="OWNDIR">
       <RegistrySearch Id="OwnInstallDir" Root="HKLM" Bitness="always64" Key="SOFTWARE\itsnotyoutoday\WaypointMU"
                       Name="InstallDir" Type="directory" />
     </Property>
-    <SetProperty Id="INSTALLFOLDER" Value="[LEGACYDIR]" After="AppSearch" Sequence="first"
-                 Condition="LEGACYDIR AND NOT INSTALLFOLDER" />
+    <!-- the uninstaller to run, quoted: the file found in the default folder, else the registry's own string -->
+    <SetProperty Id="LEGACYEXE" Value="&quot;[LEGACYDEFEXE]&quot;" After="AppSearch" Sequence="first" Condition="LEGACYDEFEXE" />
+    <SetProperty Id="LEGACYEXE" Value="[LEGACYUNINSTSTR]" After="AppSearch" Sequence="first" Condition="LEGACYUNINSTSTR AND NOT LEGACYDEFEXE" />
+    <SetProperty Id="INSTALLFOLDER" Value="[OWNDIR]" After="AppSearch" Sequence="first" Condition="OWNDIR AND NOT INSTALLFOLDER" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="CompanyFolder" Name="itsnotyoutoday">
@@ -59,29 +70,33 @@
       <ComponentGroupRef Id="ClientShortcuts" />
     </Feature>
 
-    <!-- A running client is never replaced: stop with a clear message. (The bundle also shows Windows Installer's
-         "files in use" page; this check covers silent runs and the case where Restart Manager is not asked.)
-         tasklist is in every Windows. Exit code 0 = not running, 1 = running. -->
+    <!-- A running client (this one or the earlier WaypointMU.exe) is never replaced: stop with a clear message. (The
+         bundle also shows Windows Installer's "files in use" page; this check covers silent runs.) tasklist is in
+         every Windows; the setup's own process is named WayPointMU-Setup-*.exe and does not match.
+         Exit code 0 = not running, 1 = running. -->
     <SetProperty Id="WixQuietExec64CmdLine" Before="CheckClientNotRunning" Sequence="execute"
-                 Value="&quot;[SystemFolder]cmd.exe&quot; /c tasklist /NH | find /I &quot;waypointmu-client.exe&quot; >nul &amp;&amp; (echo WaypointMU is running. Close every WaypointMU window and run setup again. 1>&amp;2 &amp; exit 1) || exit 0" />
+                 Value="&quot;[SystemFolder]cmd.exe&quot; /c tasklist /NH | findstr /I /C:&quot;waypointmu-client.exe&quot; /C:&quot;waypointmu.exe&quot; >nul &amp;&amp; (echo WaypointMU is running. Close every WaypointMU window and run setup again. 1>&amp;2 &amp; exit 1) || exit 0" />
     <CustomAction Id="CheckClientNotRunning" DllEntry="WixQuietExec64" BinaryRef="Wix4UtilCA_X64"
                   Execute="immediate" Return="check" />
 
     <!-- An older install made by the NSIS or Wails setup is uninstalled first (its uninstaller keeps the user's data
-         folder). _?= makes the NSIS uninstaller run in place and wait; it leaves uninstall.exe behind, removed next. -->
-    <SetProperty Id="LegacyUninstall" Value="&quot;[LEGACYDIR]\uninstall.exe&quot; /S _?=[LEGACYDIR]" Before="LegacyUninstall"
-                 Sequence="execute" Condition="LEGACYDIR AND NOT Installed AND NOT REMOVE" />
+         folder %APPDATA%\WaypointMU and removes its own Add/Remove entry, so no second entry is left). cmd's "for" turns
+         the uninstaller's path into its folder (%~dpI): NSIS needs _?=<folder> to run in place and WAIT; start /wait
+         makes cmd wait for it. It leaves uninstall.exe behind; the cleanup removes that, the old WaypointMU.exe and, if
+         the uninstaller failed, the old uninstall key. -->
+    <SetProperty Id="LegacyUninstall" Before="LegacyUninstall" Sequence="execute" Condition="LEGACYEXE AND NOT Installed AND NOT REMOVE"
+                 Value="&quot;[SystemFolder]cmd.exe&quot; /c &quot;for %I in ([LEGACYEXE]) do start &quot;&quot; /wait &quot;%~fI&quot; /S _?=%~dpI&quot;" />
     <CustomAction Id="LegacyUninstall" DllEntry="WixQuietExec64" BinaryRef="Wix4UtilCA_X64"
                   Execute="deferred" Return="ignore" Impersonate="no" />
-    <SetProperty Id="LegacyUninstallCleanup" Value="&quot;[SystemFolder]cmd.exe&quot; /c del /f /q &quot;[LEGACYDIR]\uninstall.exe&quot;"
-                 Before="LegacyUninstallCleanup" Sequence="execute" Condition="LEGACYDIR AND NOT Installed AND NOT REMOVE" />
+    <SetProperty Id="LegacyUninstallCleanup" Before="LegacyUninstallCleanup" Sequence="execute" Condition="LEGACYEXE AND NOT Installed AND NOT REMOVE"
+                 Value="&quot;[SystemFolder]cmd.exe&quot; /c &quot;for %I in ([LEGACYEXE]) do (del /f /q &quot;%~fI&quot; &quot;%~dpIWaypointMU.exe&quot; &amp; reg delete HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\itsnotyoutodayWaypointMU /f /reg:64 &amp; reg delete HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\itsnotyoutodayWaypointMU /f /reg:32) &amp; exit 0&quot;" />
     <CustomAction Id="LegacyUninstallCleanup" DllEntry="WixQuietExec64" BinaryRef="Wix4UtilCA_X64"
                   Execute="deferred" Return="ignore" Impersonate="no" />
 
     <InstallExecuteSequence>
       <Custom Action="CheckClientNotRunning" Before="InstallInitialize" Condition="NOT (REMOVE=&quot;ALL&quot; AND UPGRADINGPRODUCTCODE)" />
-      <Custom Action="LegacyUninstall" After="InstallInitialize" Condition="LEGACYDIR AND NOT Installed AND NOT REMOVE" />
-      <Custom Action="LegacyUninstallCleanup" After="LegacyUninstall" Condition="LEGACYDIR AND NOT Installed AND NOT REMOVE" />
+      <Custom Action="LegacyUninstall" After="InstallInitialize" Condition="LEGACYEXE AND NOT Installed AND NOT REMOVE" />
+      <Custom Action="LegacyUninstallCleanup" After="LegacyUninstall" Condition="LEGACYEXE AND NOT Installed AND NOT REMOVE" />
     </InstallExecuteSequence>
 
     <Launch Condition="VersionNT64 AND VersionNT &gt;= 1000" Message="WaypointMU needs 64-bit Windows 10 or later." />

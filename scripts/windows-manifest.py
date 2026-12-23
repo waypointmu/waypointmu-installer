@@ -34,7 +34,9 @@ SCHEMA = 1
 CLIENT_REPO = "waypointmu/waypointmu-client"
 REGISTRY_REPO = "waypointmu/waypointmu-packages"
 INSTALLER_REPO = "waypointmu/waypointmu-installer"
-# Microsoft's Evergreen bootstrapper. The fwlink is Microsoft's and may change; its hash is taken at build time.
+# Microsoft's Evergreen bootstrapper (a ~1.7 MB stub that itself downloads the current runtime). The fwlink always serves
+# the newest stub, so its hash drifts: it is therefore fetched at BUILD time and carried inside the bundle (never
+# downloaded by Burn at install time against a pinned hash).
 WEBVIEW2_URL = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
 # fixed namespace: library UpgradeCodes are uuid5(NS, "waypointmu-library:" + name), so they never change
 UPGRADE_NS = uuid.UUID("5d3f6a0e-8e0b-4e57-9a63-0f8f9a1b7c21")
@@ -397,13 +399,30 @@ def fetch_webview2(work, override):
     if override:
         return os.path.abspath(override)
     dest = os.path.join(work, "dl", "MicrosoftEdgeWebview2Setup.exe")
+    if os.path.isfile(dest):
+        return dest  # one copy per build, so the online, offline and QA bundles all carry the same bytes
     req = urllib.request.Request(WEBVIEW2_URL, headers={"User-Agent": "waypointmu-installer-build"})
     with urllib.request.urlopen(req, timeout=60) as r, open(dest, "wb") as f:
         shutil.copyfileobj(r, f)
     with open(dest, "rb") as f:
         if f.read(2) != b"MZ":
             die("the WebView2 download is not a Windows program")
+    check_microsoft_signature(dest)
     return dest
+
+
+def check_microsoft_signature(path):
+    """on Windows (the CI runner) the stub must carry a valid Microsoft Authenticode signature; elsewhere it cannot be checked"""
+    if os.name != "nt":
+        print("note: Authenticode of %s not checked (not Windows)" % os.path.basename(path))
+        return
+    ps = ("$s = Get-AuthenticodeSignature -LiteralPath '%s'; "
+          "if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch 'Microsoft') "
+          "{ Write-Error ('bad signature: ' + $s.Status + ' ' + $s.SignerCertificate.Subject); exit 1 }" % path.replace("'", "''"))
+    r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], capture_output=True, text=True)
+    if r.returncode != 0:
+        die("the WebView2 bootstrapper is not validly signed by Microsoft: " + (r.stderr or r.stdout).strip())
+    print("WebView2 bootstrapper: valid Microsoft Authenticode signature")
 
 
 def cmd_manifest(a):
@@ -415,6 +434,13 @@ def cmd_manifest(a):
     msi = os.path.join(work, "msi")
     gen = os.path.join(work, "gen")
     embed = getattr(a, "embed", False)
+    variant = getattr(a, "variant", None)
+    if variant:
+        # a second ONLINE bundle for QA: same chain, but the download URLs start at --base-url (for example a test host on
+        # the machine under test). Its includes go to gen-<variant>; its manifest to --out. Never the released one.
+        shutil.rmtree(gen + "-" + variant, ignore_errors=True)
+        shutil.copytree(gen, gen + "-" + variant)
+        gen = gen + "-" + variant
     if embed:
         # the OFFLINE variant: same theme and variables, but every package is carried inside the bundle (Compressed="yes",
         # no DownloadUrl), so installing it needs no network. Its includes go to gen-offline; the manifest goes to a
@@ -455,9 +481,10 @@ def cmd_manifest(a):
     wv = fetch_webview2(work, a.webview2_file)
     s256, s512, size = hashes(wv)
     wvc = {"id": "webview2", "kind": "prerequisite", "title": "Microsoft Edge WebView2 Runtime", "version": "evergreen",
-           "url": WEBVIEW2_URL, "file": "MicrosoftEdgeWebview2Setup.exe", "sha256": s256, "sha512": s512, "size": size,
-           "requires": [], "default_on": True, "required": True, "install_only_if_missing": True,
-           "note": "Microsoft's Evergreen bootstrapper; the URL and so the hash can change without notice"}
+           "source_url": WEBVIEW2_URL, "file": "MicrosoftEdgeWebview2Setup.exe", "sha256": s256, "sha512": s512, "size": size,
+           "embedded": True, "requires": [], "default_on": True, "required": True, "install_only_if_missing": True,
+           "note": "Microsoft's Evergreen bootstrapper stub, fetched at build time and carried inside the bundle (its hash "
+                   "is of that copy). Run only if the runtime is missing; it downloads the current runtime from Microsoft."}
     comps.append(wvc)
 
     manifest = {
@@ -493,9 +520,10 @@ def cmd_manifest(a):
         f.write('  <!-- prerequisite: only if the runtime is missing (WebView2Present is searched in Bundle.wxs) -->\n')
         cz = "yes" if embed else "no"
         du = lambda u: "" if embed else ' DownloadUrl="%s"' % xml_attr(u)
-        f.write('  <ExePackage Id="WebView2Runtime" SourceFile="%s"%s Compressed="%s" Cache="remove"\n'
+        # the stub is always embedded (Compressed="yes", no DownloadUrl): a hash of Microsoft's moving download could not stay valid
+        f.write('  <ExePackage Id="WebView2Runtime" SourceFile="%s" Compressed="yes" Cache="remove"\n'
                 '              Permanent="yes" Vital="yes" DetectCondition="WebView2Present" InstallArguments="/silent /install" />\n'
-                % (xml_attr(wv), du(WEBVIEW2_URL), cz))
+                % xml_attr(wv))
         # Burn computes each payload's SHA-512 from SourceFile at build time (a Hash attribute cannot be given with it);
         # the file is the one the manifest hashed, and `check` re-verifies that after the build.
         c = comps[0]
@@ -513,7 +541,44 @@ def cmd_manifest(a):
     print("wrote", os.path.join(out, "manifest.json"), "and the WiX includes in", gen)
 
 
+def fetch_bytes(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "waypointmu-installer-check"})
+    h256, h512, n = hashlib.sha256(), hashlib.sha512(), 0
+    with urllib.request.urlopen(req, timeout=120) as r:
+        for chunk in iter(lambda: r.read(1 << 20), b""):
+            h256.update(chunk)
+            h512.update(chunk)
+            n += len(chunk)
+    return h256.hexdigest(), h512.hexdigest(), n
+
+
+def cmd_check_online(a):
+    """download every component the manifest names from its url (http, https or file) and compare size and hashes: proves
+    that the bundle's download sources exist and serve exactly the files it was built with"""
+    m = json.load(open(a.manifest))
+    bad = 0
+    for c in m["components"]:
+        if c.get("embedded") or "url" not in c:
+            continue
+        try:
+            got = fetch_bytes(c["url"])
+        except Exception as e:  # noqa: BLE001 - any failure is a failed source
+            print("UNREACHABLE %s: %s (%s)" % (c["id"], c["url"], e))
+            bad += 1
+            continue
+        if got != (c["sha256"], c["sha512"], c["size"]):
+            print("MISMATCH %s: %s serves different bytes" % (c["id"], c["url"]))
+            bad += 1
+        else:
+            print("ok %s" % c["url"])
+    if bad:
+        die("%d download source(s) are missing or wrong" % bad)
+    print("online sources ok: %s" % m["base_url"])
+
+
 def cmd_check(a):
+    if a.online:
+        return cmd_check_online(a)
     m = json.load(open(a.manifest))
     d = os.path.abspath(a.dir)
     bad = 0
@@ -553,10 +618,12 @@ def main():
     m.add_argument("--base-url", required=True, help="where the MSIs will be published (the release download URL)")
     m.add_argument("--webview2-file", help="use this file as the WebView2 bootstrapper instead of downloading it")
     m.add_argument("--embed", action="store_true", help="offline variant: write gen-offline with every package embedded")
+    m.add_argument("--variant", help="QA online variant: write gen-<name> with download URLs under --base-url (scratch manifest)")
     m.set_defaults(fn=cmd_manifest)
     c = sp.add_parser("check")
     c.add_argument("--manifest", required=True)
-    c.add_argument("--dir", required=True)
+    c.add_argument("--dir", default=".")
+    c.add_argument("--online", action="store_true", help="fetch every url in the manifest and compare it (needs the files published)")
     c.set_defaults(fn=cmd_check)
     a = p.parse_args()
     a.fn(a)

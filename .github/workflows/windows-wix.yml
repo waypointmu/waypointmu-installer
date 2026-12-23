@@ -9,7 +9,7 @@ name: windows-wix
 
 on:
   push:
-    branches: [windows-wix]
+    branches: [windows-wix, windows-wix-fixes]
     paths:
       - 'packages/windows-wix/**'
       - 'scripts/windows-*'
@@ -80,7 +80,10 @@ jobs:
         run: |
           export PATH="$(cygpath -u "$USERPROFILE")/.dotnet/tools:/c/Program Files/7-Zip:$PATH"
           which wix 7z python3 gh go
-          if [ -n "$BASE_URL" ]; then ./scripts/build-windows-wix.sh --base-url "$BASE_URL"; else ./scripts/build-windows-wix.sh; fi
+          # --qa-base-url also builds WayPointMU-Setup-QA-<ver>.exe, an online bundle that downloads from a test host on the
+          # machine under test (http://127.0.0.1:8099), so the download path can be tested before any release exists
+          qa=http://127.0.0.1:8099
+          if [ -n "$BASE_URL" ]; then ./scripts/build-windows-wix.sh --base-url "$BASE_URL" --qa-base-url $qa; else ./scripts/build-windows-wix.sh --qa-base-url $qa; fi
       - uses: actions/upload-artifact@v4
         with:
           name: WayPointMU-Setup-windows-wix
@@ -89,6 +92,15 @@ jobs:
             dist/manifest.json
             dist/*.msi
             dist/SHA256SUMS
+          if-no-files-found: error
+      # the QA bundle downloads from a test host on the machine under test, so it is kept apart and is never attached
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WayPointMU-Setup-windows-wix-qa
+          path: |
+            dist/WayPointMU-Setup-QA-*.exe
+            dist/manifest-qa.json
+            dist/SHA256SUMS-QA
           if-no-files-found: error
 
   attach:
@@ -107,3 +119,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.release_tag }}
         run: gh release upload "$TAG" dist/* -R "$GITHUB_REPOSITORY" --clobber
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - name: Check that the published files are the ones the bundle was built with
+        run: python3 src/scripts/windows-manifest.py check --online --manifest dist/manifest.json
