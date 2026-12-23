@@ -261,7 +261,7 @@ local LIBS = {
   { name = "help", title = "Help Library", seed = "help-0.3.1.mudcpk", version = "0.3.1",
     default = true, desc = "The help topics shown by wpmu and the desktop client." },
   { name = "object-editor-client", id = "lib-object-editor", title = "Object Editor",
-    seed = "object-editor-client-1.2.0.mudcpk", version = "1.2.0", default = true, gui = true,
+    seed = "object-editor-client-1.2.1.mudcpk", version = "1.2.1", default = true, gui = true,
     platform = "waypointmu-client", depends = { "gui" },
     desc = "Edit MUSH objects, attributes and code in a window of the desktop client." },
   widget{ name = "layout-core", title = "Layout Core", seed = "layout-core-0.1.4.mudcpk", version = "0.1.4",
@@ -280,6 +280,8 @@ local LIBS = {
     depends = { "gui" }, desc = "Favourite window layouts, per world." },
   widget{ name = "waypoint-contrib", title = "Waypoint Contributed Widgets", seed = "waypoint-contrib-0.1.1.mudcpk", version = "0.1.1",
     desc = "Widgets contributed by players." },
+  widget{ name = "waypoint-room", title = "Waypoint Room", seed = "waypoint-room-0.1.7.mudcpk", version = "0.1.7",
+    desc = "The room window: description, exits and who is here." },
 }
 
 local STAGED = {}   -- absolute paths of the library files to install, in order
