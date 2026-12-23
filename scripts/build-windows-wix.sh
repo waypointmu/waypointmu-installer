@@ -32,7 +32,7 @@ WIX=${WIX:-wix}
 die() { echo "build-windows-wix: $*" >&2; exit 1; }
 sum() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
 command -v python3 >/dev/null || die "python3 is needed"
-command -v "$WIX" >/dev/null || die "wix is needed (dotnet tool install -g wix --version 5.0.2)"
+"$WIX" --version >/dev/null 2>&1 || die "wix is needed (dotnet tool install -g wix --version 5.0.2)"
 py="python3 $here/scripts/windows-manifest.py"
 wx=packages/windows-wix
 exts="-ext WixToolset.Util.wixext"
