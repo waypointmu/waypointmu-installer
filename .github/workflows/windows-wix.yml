@@ -66,8 +66,7 @@ jobs:
       - name: Install WiX 5 and its extensions
         run: |
           dotnet tool install --global wix --version 5.0.2
-          echo "$USERPROFILE/.dotnet/tools" >> "$GITHUB_PATH"
-          export PATH="$USERPROFILE/.dotnet/tools:$PATH"
+          export PATH="$(cygpath -u "$USERPROFILE")/.dotnet/tools:$PATH"
           wix extension add -g WixToolset.BootstrapperApplications.wixext/5.0.2
           wix extension add -g WixToolset.Util.wixext/5.0.2
           wix extension add -g WixToolset.UI.wixext/5.0.2
@@ -79,7 +78,8 @@ jobs:
           PACKAGES_DIR: ${{ github.workspace }}/deps/waypointmu-packages
           BASE_URL: ${{ inputs.base_url }}
         run: |
-          export PATH="/c/Program Files/7-Zip:$PATH"
+          export PATH="$(cygpath -u "$USERPROFILE")/.dotnet/tools:/c/Program Files/7-Zip:$PATH"
+          which wix 7z python3 gh go
           if [ -n "$BASE_URL" ]; then ./scripts/build-windows-wix.sh --base-url "$BASE_URL"; else ./scripts/build-windows-wix.sh; fi
       - uses: actions/upload-artifact@v4
         with:
