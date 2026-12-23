@@ -378,11 +378,13 @@ artifact `WayPointMU-Setup-windows`; give `release_tag` (an existing release of 
 uninstaller and the WebView2 step on real Windows; shortcuts and the registry entry. The setup is unsigned
 (SmartScreen will warn). The client's self-update does not use this file (it only updates the macOS disk image so far).
 
-**WiX successor (in progress).** `packages/windows-wix/` is a WiX 5 Burn bundle that replaces this NSIS setup: a small branded
-bootstrapper that downloads and hash-checks the client MSI and one MSI per library from a generated `manifest.json`
-(`scripts/build-windows-wix.sh`, `.github/workflows/windows-wix.yml`). Design, identities, manifest schema and what is
-deferred: `docs/windows/REQUIREMENTS.md` section 10. It has been parsed and validated with `wix build` on macOS only as far as
-that host allows (WiX supports only Windows: the MSI and bundle cannot be bound there) and has not been built or run on Windows.
+**WiX successor.** `packages/windows-wix/` is a WiX 5 Burn bundle that replaces this NSIS setup. It is **one file**,
+`WayPointMU-Setup-<ver>.exe`, holding the client MSI, a setup window of its own (a managed bootstrapper application), the Windows
+build of **gmcpkg** and the registry trust root. As on Linux, the libraries are not packaged: while setup runs, gmcpkg (hidden behind
+the setup window) reads the central signed registry, the window lists what it holds with the dependencies, and the chosen libraries
+are fetched, signature-checked and handed to the client (`%APPDATA%\WaypointMU\libs`). Command line: `OPT_<library>=1`, `LIBS=0`,
+`LIBS_SOURCE=<url>`. Design and why: `docs/windows/REQUIREMENTS.md` section 13 (`scripts/build-windows-wix.sh`,
+`.github/workflows/windows-wix.yml`).
 
 ## License
 

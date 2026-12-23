@@ -173,3 +173,57 @@ Fixed because of the runs:
 Results (all silent, exit codes 0 unless stated): clean install (client, required and default libraries, one Add/Remove entry, shortcuts); optional libraries by `OPT_*` (mapper and vitals); online install from the test host (all MSIs fetched, hashes checked by Burn); repair (a deleted library file restored); uninstall (install folder gone, user data kept); reinstall; upgrade over the NSIS install; rollback (a library cannot be written: exit 1603, client, shortcuts and entries rolled back). The setup window renders (themed, licence page, Options/Install/Cancel).
 
 Not done: keyboard-only walk, 150% scaling, NVDA on the setup pages, a real screen-reader pass. A client install over a *running* client (the files-in-use check) was not exercised.
+
+
+## 13. Libraries come through gmcpkg (2026-12-23): this section supersedes the per-library MSI design of sections 4, 5 and 10.2
+
+**Decision (the owner's).** The Windows installer works the way the Linux installer does. The bundle carries the client, the Windows
+build of **gmcpkg** (cross-compiled from the commit pinned as `GMCPKG_REF` in `versions.env`) and the registry trust root
+(`packages/WayPointMU/trust/gmcp-root-1.json`). The libraries are **not** MSIs and are not copies inside the setup: while setup runs,
+gmcpkg reads the central signed registry (`waypointmu-packages`, the repository the client's Package Manager uses) and fetches the
+chosen libraries. `Library.wxs`, the 13 `lib-*.msi` files, the online/offline/QA variants and the per-library download chain are gone.
+
+**Release assets** are now `WayPointMU-Setup-<ver>.exe` (everything inside), `manifest.json` and `SHA256SUMS`. The workflow's attach
+step downloads the release's current `SHA256SUMS`, removes only the lines for the two Windows files, appends its own and uploads
+the result: the Linux lines are never overwritten.
+
+**Why a custom setup window.** WixStdBA cannot draw a list that is built at run time or show progress per library from a child
+program. The setup window is therefore a WiX 5 managed (out of process) bootstrapper application, `packages/windows-wix/ba`: a
+WinForms program (net462, present in every Windows 10/11; DPI aware, keyboard operable, named controls for screen readers) in the
+same colours as before. It keeps everything the WixStdBA version proved: the licence page, the install folder, repair, uninstall,
+`/quiet` `/passive` `/log`, the Windows 10+ check, legacy NSIS migration (done by the client MSI), the WebView2 stub, rollback.
+
+**What happens in an install** (the same code runs windowed, passive and quiet):
+1. Start-up: the window reads `libs.json` (what the build knew: title, description, `requires`, group, required/default per library)
+   and runs the bundled gmcpkg hidden: `source add main <registry> -trust -json`, then `search -json`. The options page lists the
+   libraries that the registry answered for, with the versions it holds now. Standard libraries are locked; ticking a library
+   ticks what it needs ("needed by ..." is shown on the dependency); a library another ticked one needs cannot be unticked.
+2. Install: for each chosen library, requirements first, `gmcpkg install waypointmu/<name> -no-activate -json` into a private staging
+   folder under `%TEMP%` (the same flags as `installer.lua`: `-root`, `-platform waypointmu-client -lang lua,js,tf -contained lua,js
+   -yes -run`). gmcpkg resolves dependencies and checks every signature against the trust root. The progress page shows each
+   library, its version and its step, with a real progress bar, and the Burn log gets gmcpkg's lines.
+3. `gmcpkg verify -root <trust root>` on everything staged, then the signed files are put in `%APPDATA%\WaypointMU\libs\` (the
+   data folder's own libs folder, one of the folders the client reads shipped packages from, `waypointmu/paths` `ShippedDirs`; the
+   setup window is not elevated, so it can write there and Program Files it cannot). The client installs them into its package
+   manager at its first start, exactly as the Linux installer hands over staged files. A record of what setup put there
+   (`wpmu-setup-libs.txt`) is kept beside them.
+4. Burn installs the client (and WebView2 if missing). If anything fails, or the person cancels, the files setup put in `libs\` are
+   removed again and nothing is installed (no half install); the failure page shows gmcpkg's own message.
+5. Uninstall removes the client, and the library files listed in the record; `%APPDATA%\WaypointMU` (worlds, settings, what the client
+   installed) is kept.
+
+**Offline.** The setup carries no copies of the libraries. If the registry cannot be reached when setup starts, the client is
+installed alone, the options page and the summary say so, and the person adds the libraries from the client's Package Manager when
+online. (Chosen over carrying 13 copies as a fallback: it keeps the release small, and it keeps one source of truth.) If the
+registry answers and a fetch then fails, setup fails and rolls back instead of installing half of what was asked for.
+
+**Command line.** `InstallFolder=PATH`, `OPT_<library>=1|0` (library name with `-` as `_`: `OPT_waypoint_chat=1`), `LIBS=0` (client only),
+`LIBS_SOURCE=<url>` (read the libraries from another registry location: a mirror, or a test host), `LIBS_FAILTEST=1` (fail after fetching,
+to prove the rollback), plus Burn's `/quiet /passive /norestart /log FILE /install /repair /uninstall`.
+
+**Known limit (gmcpkg v0.1.0-beta3).** The gmcpkg command line cannot state that the client has the `cairn` library built in, so
+`gmcpkg install` refuses the widget libraries (chat, quickbar, vitals, mapper, room, ...) with `abi_mismatch`. The Linux installer
+hides this by falling back to its bundled copies. The setup window falls back to downloading the same signed file from the same
+registry and letting `gmcpkg verify` check it. When gmcpkg gains flags for the ABI and built-ins the fallback can be deleted.
+
+See `docs/windows/CUSTOM-BA.md` for the application's structure.
