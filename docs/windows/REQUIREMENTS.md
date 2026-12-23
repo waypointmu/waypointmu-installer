@@ -86,7 +86,7 @@ Upgrade: over an existing WiX install the install folder is reused and the progr
 
 ## 10. WiX implementation (first cut): decisions, schema, what is deferred
 
-Sources: `packages/windows-wix/` (`Bundle.wxs`, `Client.wxs`, `Library.wxs`, `theme/`, `components.json`), `scripts/windows-manifest.py`, `scripts/build-windows-wix.sh`, `.github/workflows/windows-wix.yml`. Status (2026-12-23): the sources now **build on GitHub Actions (windows-latest)** to the client MSI, the 13 library MSIs, the bundle, an offline bundle, `manifest.json` and `SHA256SUMS` (run 51393635377, branch `windows-wix`); **none of it has been run on a Windows machine yet** (install, UI, upgrade and uninstall are untested).
+Sources: `packages/windows-wix/` (`Bundle.wxs`, `Client.wxs`, `Library.wxs`, `theme/`, `components.json`), `scripts/windows-manifest.py`, `scripts/build-windows-wix.sh`, `.github/workflows/windows-wix.yml`. Status (2026-12-23): the sources now **build on GitHub Actions (windows-latest)** to the client MSI, the 13 library MSIs, the bundle, an offline bundle, `manifest.json` and `SHA256SUMS` (run 51393635377, branch `windows-wix`); it has been run on a Windows 11 VM (section 12).
 
 ### 10.1 Identities (stable for ever; never change them)
 
@@ -155,3 +155,21 @@ Cannot (WixStdBA): a Visual-Studio-style tree; selecting or greying dependent it
 - It checks out this repository, `waypointmu/gmcpkg` at `GMCPKG_REF` and `waypointmu/waypointmu-packages`; sets up .NET 8, Go and Python; installs the `wix` tool 5.0.2 and the BootstrapperApplications, Util and UI extensions at 5.0.2; 7-Zip and `gh` are preinstalled on the runner. Artifact: `WayPointMU-Setup-windows-wix`.
 - Fixes the first Windows build needed (the .wxs files compiled unchanged): the dotnet tools folder must be put on the bash PATH with `cygpath` (a `$USERPROFILE` with backslashes does not work); the runner exports `WIX` as the WiX 3 folder, so the script's executable override is now `WIX_EXE`; the copy of the MSIs into `dist` is skipped when they are already there.
 - **Offline bundle.** The normal bundle is small and downloads the MSIs from `manifest.json`'s URLs (release `v<INSTALLER_VERSION>` of this repository unless `base_url` is given). Those release assets do not exist until someone attaches the MSIs, so a bundle from CI cannot install by itself yet. `WayPointMU-Setup-Offline-<version>.exe` is the same bundle (same identity and UpgradeCode, same chain and options) with every package embedded (`Compressed="yes"`, no download URLs, WebView2 bootstrapper included): about 33 MB, installs with no network. Made by `windows-manifest.py manifest --embed` (writes `gen-offline`; the manifest it writes is scratch and not released). Use it for the first VM tests.
+
+
+## 12. Proven on a Windows 11 VM (2026-12-23) and what that changed
+
+Run on an Azure Windows 11 Pro VM (clean image, WebView2 present), bundle built by CI, offline and online variants, silent (`/quiet`) runs with logs; the setup window was only looked at (screenshot of the first page).
+
+Fixed because of the runs:
+- **The setup did not start at all** (exit 0x80070057, log `Failed to load image from file ...\.ba\side.png`): the theme's images were not payloads of the bootstrapper application. They are now (`Bundle.wxs`; `logo.png` is already one of WixStdBA's).
+- **The client MSI refused to install on Windows 11** (`VersionNT >= 1000` launch condition; Windows Installer reports 603 there for a process without a Windows 10 manifest). Now `VersionNT64` only; the Windows 10 check stays in the bundle.
+- **Upgrade over the NSIS/Wails install**: that install's uninstall key has an empty `InstallLocation` and `DisplayVersion` 0.4.3, so it was never found. Now found by its `UninstallString` or `uninstall.exe` in the default folder and uninstalled silently by the client MSI (`LEGACYEXE`); result: one Add/Remove entry, no `WaypointMU.exe`, no old key, `%APPDATA%\WaypointMU` kept. A legacy install in a custom folder is uninstalled and the new client goes to the default folder.
+- **`OPT_<library>=1` and `InstallFolder=` on the command line were ignored** (Burn: non-overridable variable). They are `bal:Overridable` now.
+- **WebView2 hash drift**: the stub is embedded at build time instead of downloaded against a pinned hash (section 10.2).
+- **Download sources**: `windows-manifest.py check --online` fetches every manifest URL and compares the bytes; the build also produces `WayPointMU-Setup-QA-<ver>.exe` that downloads from `http://127.0.0.1:8099` (serve the MSIs with `scripts/windows-test-host.ps1`), so the online path can be tested before a release exists. The release workflow runs `check --online` after attaching.
+- The untested `build-windows-wix.ps1` was removed; the shell script is the one build (it runs on the Windows runner under Git bash).
+
+Results (all silent, exit codes 0 unless stated): clean install (client, required and default libraries, one Add/Remove entry, shortcuts); optional libraries by `OPT_*` (mapper and vitals); online install from the test host (all MSIs fetched, hashes checked by Burn); repair (a deleted library file restored); uninstall (install folder gone, user data kept); reinstall; upgrade over the NSIS install; rollback (a library cannot be written: exit 1603, client, shortcuts and entries rolled back). The setup window renders (themed, licence page, Options/Install/Cancel).
+
+Not done: keyboard-only walk, 150% scaling, NVDA on the setup pages, a real screen-reader pass. A client install over a *running* client (the files-in-use check) was not exercised.
