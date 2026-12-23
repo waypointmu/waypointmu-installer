@@ -72,8 +72,15 @@ name="WayPointMU-Setup-$INSTALLER_VERSION.exe"
 wixrun build "$wx/Bundle.wxs" -arch x64 -ext WixToolset.BootstrapperApplications.wixext $exts \
   -i "$work/gen" -d GenDir="$work/gen" -d IconFile="$icon" -o "$out/$name"
 
+echo "== offline bundle (every package embedded, needs no network): WayPointMU-Setup-Offline-$INSTALLER_VERSION.exe"
+oname="WayPointMU-Setup-Offline-$INSTALLER_VERSION.exe"
+if [ -n "$wv2" ]; then $py manifest --work "$work" --out "$work/offline-manifest" --base-url "$base" --webview2-file "$wv2" --embed
+else $py manifest --work "$work" --out "$work/offline-manifest" --base-url "$base" --embed; fi
+wixrun build "$wx/Bundle.wxs" -arch x64 -ext WixToolset.BootstrapperApplications.wixext $exts \
+  -i "$work/gen-offline" -d GenDir="$work/gen-offline" -d IconFile="$icon" -o "$out/$oname"
+
 echo "== outputs"
 for f in "$work"/msi/*.msi; do b=$(basename "$f"); [ -f "$out/$b" ] && cmp -s "$f" "$out/$b" || cp "$f" "$out/$b"; done
 ls -l "$out"
 $py check --manifest "$out/manifest.json" --dir "$out"
-(cd "$out" && sum "$name" manifest.json *.msi > SHA256SUMS && cat SHA256SUMS)
+(cd "$out" && sum "$name" "$oname" manifest.json *.msi > SHA256SUMS && cat SHA256SUMS)

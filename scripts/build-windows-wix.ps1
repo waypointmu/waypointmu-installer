@@ -63,10 +63,19 @@ $gen = Join-Path $Work "gen"
 Run "wix" @("build", (Join-Path $wx "Bundle.wxs"), "-arch", "x64", "-ext", "WixToolset.BootstrapperApplications.wixext",
   "-ext", "WixToolset.Util.wixext", "-i", $gen, "-d", "GenDir=$gen", "-d", "IconFile=$icon", "-o", "$Out\$name")
 
+Write-Host "== offline bundle (every package embedded)"
+$oname = "WayPointMU-Setup-Offline-$iv.exe"
+$om = @($manifest, "manifest", "--work", $Work, "--out", "$Work\offline-manifest", "--base-url", $BaseUrl, "--embed")
+if ($WebView2File) { $om += @("--webview2-file", $WebView2File) }
+Run $py $om
+$ogen = Join-Path $Work "gen-offline"
+Run "wix" @("build", (Join-Path $wx "Bundle.wxs"), "-arch", "x64", "-ext", "WixToolset.BootstrapperApplications.wixext",
+  "-ext", "WixToolset.Util.wixext", "-i", $ogen, "-d", "GenDir=$ogen", "-d", "IconFile=$icon", "-o", "$Out\$oname")
+
 Write-Host "== outputs"
 Copy-Item "$Work\msi\*.msi" $Out
 Run $py @($manifest, "check", "--manifest", "$Out\manifest.json", "--dir", $Out)
-$lines = Get-ChildItem $Out -Include $name,"manifest.json","*.msi" -Recurse |
+$lines = Get-ChildItem $Out -Include $name,$oname,"manifest.json","*.msi" -Recurse |
   ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name }
 $lines | Set-Content -Encoding ascii (Join-Path $Out "SHA256SUMS")
 $lines

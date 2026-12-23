@@ -414,6 +414,14 @@ def cmd_manifest(a):
     base = a.base_url.rstrip("/")
     msi = os.path.join(work, "msi")
     gen = os.path.join(work, "gen")
+    embed = getattr(a, "embed", False)
+    if embed:
+        # the OFFLINE variant: same theme and variables, but every package is carried inside the bundle (Compressed="yes",
+        # no DownloadUrl), so installing it needs no network. Its includes go to gen-offline; the manifest goes to a
+        # scratch folder and is NOT the released one.
+        shutil.rmtree(gen + "-offline", ignore_errors=True)
+        shutil.copytree(gen, gen + "-offline")
+        gen = gen + "-offline"
     os.makedirs(gen, exist_ok=True)
     out = os.path.abspath(a.out)
     os.makedirs(out, exist_ok=True)
@@ -483,22 +491,24 @@ def cmd_manifest(a):
     with open(os.path.join(gen, "manifest-chain.wxi"), "w", encoding="utf-8", newline="\n") as f:
         f.write(hdr + "<Include %s>\n" % ns)
         f.write('  <!-- prerequisite: only if the runtime is missing (WebView2Present is searched in Bundle.wxs) -->\n')
-        f.write('  <ExePackage Id="WebView2Runtime" SourceFile="%s" DownloadUrl="%s" Compressed="no" Cache="remove"\n'
+        cz = "yes" if embed else "no"
+        du = lambda u: "" if embed else ' DownloadUrl="%s"' % xml_attr(u)
+        f.write('  <ExePackage Id="WebView2Runtime" SourceFile="%s"%s Compressed="%s" Cache="remove"\n'
                 '              Permanent="yes" Vital="yes" DetectCondition="WebView2Present" InstallArguments="/silent /install" />\n'
-                % (xml_attr(wv), xml_attr(WEBVIEW2_URL)))
+                % (xml_attr(wv), du(WEBVIEW2_URL), cz))
         # Burn computes each payload's SHA-512 from SourceFile at build time (a Hash attribute cannot be given with it);
         # the file is the one the manifest hashed, and `check` re-verifies that after the build.
         c = comps[0]
-        f.write('  <MsiPackage Id="Client" SourceFile="%s" DownloadUrl="%s" Compressed="no" Vital="yes" Visible="no">\n'
+        f.write('  <MsiPackage Id="Client" SourceFile="%s"%s Compressed="%s" Vital="yes" Visible="no">\n'
                 '    <MsiProperty Name="INSTALLFOLDER" Value="[InstallFolder]" />\n  </MsiPackage>\n'
-                % (xml_attr(cpath), xml_attr(c["url"])))
+                % (xml_attr(cpath), du(c["url"]), cz))
         for l, c in zip(libs, comps[1:-1]):
             cond = ""
             if not l["required"]:
                 cond = ' InstallCondition="%s"' % " OR ".join("OPT_" + ident(i) for i in sorted(dep[l["id"]])
                                                                  if not next(x for x in libs if x["id"] == i)["required"])
-            f.write('  <MsiPackage Id="Lib_%s" SourceFile="%s" DownloadUrl="%s" Compressed="no" Vital="yes" Visible="no"%s />\n'
-                    % (ident(l["id"]), xml_attr(os.path.join(msi, c["file"])), xml_attr(c["url"]), cond))
+            f.write('  <MsiPackage Id="Lib_%s" SourceFile="%s"%s Compressed="%s" Vital="yes" Visible="no"%s />\n'
+                    % (ident(l["id"]), xml_attr(os.path.join(msi, c["file"])), du(c["url"]), cz, cond))
         f.write("</Include>\n")
     print("wrote", os.path.join(out, "manifest.json"), "and the WiX includes in", gen)
 
@@ -542,6 +552,7 @@ def main():
     m.add_argument("--out", required=True)
     m.add_argument("--base-url", required=True, help="where the MSIs will be published (the release download URL)")
     m.add_argument("--webview2-file", help="use this file as the WebView2 bootstrapper instead of downloading it")
+    m.add_argument("--embed", action="store_true", help="offline variant: write gen-offline with every package embedded")
     m.set_defaults(fn=cmd_manifest)
     c = sp.add_parser("check")
     c.add_argument("--manifest", required=True)
