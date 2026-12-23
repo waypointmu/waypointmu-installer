@@ -1,0 +1,99 @@
+# Builds the WiX Windows installer (docs/windows/REQUIREMENTS.md): a small Burn bootstrapper WayPointMU-Setup-<version>.exe,
+# the client MSI, one MSI per library, manifest.json and SHA256SUMS. Runs by hand only (workflow_dispatch): no push, tag or
+# pull_request trigger, so tagging this repository never starts it. Everything is kept as a workflow artifact; it is attached to
+# a release ONLY if release_tag is given, and that release must already exist (this workflow never creates one).
+# Not signed: there is no Authenticode certificate yet (SmartScreen will warn). The bundle's download URLs point at the
+# release of this repository for v<INSTALLER_VERSION> (or base_url), so the MSIs must be attached to that release for an
+# installer built from this run to find them.
+name: windows-wix
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Attach the outputs to this EXISTING release of this repository (empty: keep them as an artifact only)'
+        required: false
+        default: ''
+      base_url:
+        description: 'URL the manifest and bundle download the MSIs from (empty: the release download URL of v<INSTALLER_VERSION>)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: What it is built from
+        id: v
+        run: |
+          . ./versions.env
+          echo "gmcpkg=$GMCPKG_REF" >> "$GITHUB_OUTPUT"
+          cat versions.env
+      - uses: actions/checkout@v4
+        with:
+          repository: waypointmu/gmcpkg
+          ref: ${{ steps.v.outputs.gmcpkg }}
+          path: deps/gmcpkg
+      - uses: actions/checkout@v4
+        with:
+          repository: waypointmu/waypointmu-packages
+          path: deps/waypointmu-packages
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: deps/gmcpkg/go.mod
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install WiX 5 and its extensions
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          echo "$USERPROFILE/.dotnet/tools" >> "$GITHUB_PATH"
+          export PATH="$USERPROFILE/.dotnet/tools:$PATH"
+          wix extension add -g WixToolset.BootstrapperApplications.wixext/5.0.2
+          wix extension add -g WixToolset.Util.wixext/5.0.2
+          wix --version
+      - name: Install 7-Zip
+        run: choco install 7zip --no-progress -y
+      - name: Build the installer
+        env:
+          GMCPKG_SRC: ${{ github.workspace }}/deps/gmcpkg
+          PACKAGES_DIR: ${{ github.workspace }}/deps/waypointmu-packages
+          BASE_URL: ${{ inputs.base_url }}
+        run: |
+          export PATH="/c/Program Files/7-Zip:$PATH"
+          if [ -n "$BASE_URL" ]; then ./scripts/build-windows-wix.sh --base-url "$BASE_URL"; else ./scripts/build-windows-wix.sh; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WayPointMU-Setup-windows-wix
+          path: |
+            dist/WayPointMU-Setup-*.exe
+            dist/manifest.json
+            dist/*.msi
+            dist/SHA256SUMS
+          if-no-files-found: error
+
+  attach:
+    if: ${{ inputs.release_tag != '' }}
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: WayPointMU-Setup-windows-wix
+          path: dist
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: gh release upload "$TAG" dist/* -R "$GITHUB_REPOSITORY" --clobber

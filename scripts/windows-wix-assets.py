@@ -20,7 +20,7 @@ PANEL_ALT = (0x22, 0x26, 0x2C) # --ui-panel-alt
 BORDER = (0x2D, 0x32, 0x39)    # --ui-border
 ACCENT = (0x4C, 0x8D, 0xFF)    # --ui-accent
 
-SIDE_W, SIDE_H = 200, 500      # the left panel of the 660x500 window (thm.xml)
+SIDE_W, SIDE_H = 200, 540      # the left panel of the 660x540 window (thm.xml)
 
 
 def gradient(w, h, top, bottom):

@@ -369,17 +369,17 @@ def cmd_theme(a):
     os.makedirs(gen, exist_ok=True)
     libs = inputs["libraries"]
     ids = {l["id"]: l for l in libs}
-    boxes, y = [], 258
+    boxes, y = [], 254
     for l in libs:
         if l["required"]:
             continue
         label = "%s %s" % (l["title"], l["version"])
         if l["requires"]:
             label += "  (needs " + ", ".join(ids[r]["title"] for r in l["requires"]) + ")"
-        boxes.append('            <Checkbox Name="OPT_%s" X="226" Y="%d" Width="-16" Height="20" TabStop="yes" FontId="0">%s</Checkbox>'
+        boxes.append('            <Checkbox Name="OPT_%s" X="226" Y="%d" Width="-16" Height="18" TabStop="yes" FontId="0">%s</Checkbox>'
                      % (ident(l["id"]), y, xml_attr(label).replace("&quot;", '"')))
-        y += 21
-    if y > 500 - 60:
+        y += 19
+    if y > 540 - 60:
         die("too many optional libraries for the options page (%d); the custom bootstrapper replaces this page" % len(boxes))
     tpl = open(os.path.join(WIX_DIR, "theme", "thm.xml.in"), encoding="utf-8").read()
     open(os.path.join(gen, "thm.xml"), "w", encoding="utf-8", newline="\n").write(
@@ -483,21 +483,22 @@ def cmd_manifest(a):
     with open(os.path.join(gen, "manifest-chain.wxi"), "w", encoding="utf-8", newline="\n") as f:
         f.write(hdr + "<Include %s>\n" % ns)
         f.write('  <!-- prerequisite: only if the runtime is missing (WebView2Present is searched in Bundle.wxs) -->\n')
-        f.write('  <ExePackage Id="WebView2Runtime" Name="MicrosoftEdgeWebview2Setup.exe" SourceFile="%s"\n'
-                '              DownloadUrl="%s" Hash="%s" Compressed="no" Cache="remove" Permanent="yes" Vital="yes"\n'
-                '              DetectCondition="WebView2Present" InstallArguments="/silent /install" />\n'
-                % (xml_attr(wv), xml_attr(WEBVIEW2_URL), s512))
+        f.write('  <ExePackage Id="WebView2Runtime" SourceFile="%s" DownloadUrl="%s" Compressed="no" Cache="remove"\n'
+                '              Permanent="yes" Vital="yes" DetectCondition="WebView2Present" InstallArguments="/silent /install" />\n'
+                % (xml_attr(wv), xml_attr(WEBVIEW2_URL)))
+        # Burn computes each payload's SHA-512 from SourceFile at build time (a Hash attribute cannot be given with it);
+        # the file is the one the manifest hashed, and `check` re-verifies that after the build.
         c = comps[0]
-        f.write('  <MsiPackage Id="Client" SourceFile="%s" DownloadUrl="%s" Hash="%s" Compressed="no" Vital="yes" Visible="no">\n'
+        f.write('  <MsiPackage Id="Client" SourceFile="%s" DownloadUrl="%s" Compressed="no" Vital="yes" Visible="no">\n'
                 '    <MsiProperty Name="INSTALLFOLDER" Value="[InstallFolder]" />\n  </MsiPackage>\n'
-                % (xml_attr(cpath), xml_attr(c["url"]), c["sha512"]))
+                % (xml_attr(cpath), xml_attr(c["url"])))
         for l, c in zip(libs, comps[1:-1]):
             cond = ""
             if not l["required"]:
                 cond = ' InstallCondition="%s"' % " OR ".join("OPT_" + ident(i) for i in sorted(dep[l["id"]])
                                                                  if not next(x for x in libs if x["id"] == i)["required"])
-            f.write('  <MsiPackage Id="Lib_%s" SourceFile="%s" DownloadUrl="%s" Hash="%s" Compressed="no" Vital="yes" Visible="no"%s />\n'
-                    % (ident(l["id"]), xml_attr(os.path.join(msi, c["file"])), xml_attr(c["url"]), c["sha512"], cond))
+            f.write('  <MsiPackage Id="Lib_%s" SourceFile="%s" DownloadUrl="%s" Compressed="no" Vital="yes" Visible="no"%s />\n'
+                    % (ident(l["id"]), xml_attr(os.path.join(msi, c["file"])), xml_attr(c["url"]), cond))
         f.write("</Include>\n")
     print("wrote", os.path.join(out, "manifest.json"), "and the WiX includes in", gen)
 

@@ -24,12 +24,12 @@
           IconSourceFile="$(IconFile)" Compressed="no" DisableModify="no">
 
     <BootstrapperApplication>
-      <bal:WixStandardBootstrapperApplication
-          ThemeFile="$(GenDir)\thm.xml" LocalizationFile="$(GenDir)\thm.wxl" LicenseFile="$(GenDir)\license.rtf"
+      <bal:WixStandardBootstrapperApplication Theme="rtfLicense"
+          ThemeFile="$(GenDir)/thm.xml" LocalizationFile="$(GenDir)/thm.wxl" LicenseFile="$(GenDir)/license.rtf"
           ShowVersion="yes" SuppressRepair="no" />
     </BootstrapperApplication>
 
-    <bal:Condition Message="WayPointMU needs 64-bit Windows 10 or later.">VersionNT64 AND VersionNT &gt;= v10.0</bal:Condition>
+    <bal:Condition Message="WayPointMU needs 64-bit Windows 10 or later." Condition="VersionNT64 AND VersionNT &gt;= v10.0" />
 
     <!-- install place: the folder of an existing install is reused (this setup's own record, else the NSIS/Wails-era
          uninstall key itsnotyoutodayWaypointMU); otherwise Program Files. Passed to the client MSI as INSTALLFOLDER. -->
@@ -38,8 +38,8 @@
         Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\itsnotyoutodayWaypointMU" Value="InstallLocation" />
     <util:RegistrySearch Id="SearchOwnInstall" Root="HKLM" Bitness="always64" Variable="OwnInstallDir"
         Key="SOFTWARE\itsnotyoutoday\WaypointMU" Value="InstallDir" After="SearchLegacyInstall" />
-    <SetVariable Id="InstallFolder" Value="[LegacyInstallDir]" Condition="LegacyInstallDir" After="SearchOwnInstall" />
-    <SetVariable Id="InstallFolder" Value="[OwnInstallDir]" Condition="OwnInstallDir" After="SearchOwnInstall" />
+    <SetVariable Variable="InstallFolder" Value="[LegacyInstallDir]" Condition="LegacyInstallDir" After="SearchOwnInstall" />
+    <SetVariable Variable="InstallFolder" Value="[OwnInstallDir]" Condition="OwnInstallDir" After="SearchOwnInstall" />
 
     <!-- WebView2 Runtime present? (same two places the NSIS build looked) -->
     <util:RegistrySearch Id="SearchWebView2Machine" Root="HKLM" Bitness="always64" Result="exists" Variable="WebView2Machine"
@@ -47,7 +47,7 @@
     <util:RegistrySearch Id="SearchWebView2User" Root="HKCU" Result="exists" Variable="WebView2User"
         Key="Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" Value="pv" />
     <Variable Name="WebView2Present" Type="numeric" Value="0" />
-    <SetVariable Id="WebView2Present" Value="1" Type="numeric" Condition="WebView2Machine OR WebView2User"
+    <SetVariable Variable="WebView2Present" Value="1" Type="numeric" Condition="WebView2Machine OR WebView2User"
                  After="SearchWebView2User" />
 
     <?include manifest-vars.wxi?>

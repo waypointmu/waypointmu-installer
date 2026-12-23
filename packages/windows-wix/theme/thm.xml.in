@@ -2,8 +2,8 @@
 <!--
   WayPointMU setup theme for WixStdBA (WiX 5). TEMPLATE: scripts/windows-manifest.py theme writes the real thm.xml,
   filling @@LIBRARY_CHECKBOXES@@ with one check box per optional library of the manifest it is baking.
-  Colours are the client's (waypointmu-ui-common src/styles/app.css): --bg 14161A, --ui-panel 1B1E23, --ui-border 2D3239,
-  --ui-text D4D7DD, --ui-text-dim 8A919C, --ui-accent 4C8DFF. Font: Segoe UI.
+  Colours are the client's (waypointmu-ui-common src/styles/app.css): the tokens bg 14161A, ui-panel 1B1E23, ui-border 2D3239,
+  ui-text D4D7DD, ui-text-dim 8A919C, ui-accent 4C8DFF. Font: Segoe UI.
   Limits of WixStdBA: buttons, check boxes and the progress bar are native Windows controls (they keep their system
   look on the dark panel); there is no tree, no per-item progress and no repository list (see docs/windows/CUSTOM-BA.md).
 -->
@@ -15,8 +15,8 @@
     <Font Id="4" Height="-12" Weight="400" Foreground="14161A" Background="D4D7DD">Segoe UI</Font>
     <Font Id="5" Height="-13" Weight="600" Foreground="4C8DFF" Background="14161A">Segoe UI</Font>
 
-    <Window Width="660" Height="500" HexStyle="100a0000" FontId="0" Caption="#(loc.Caption)">
-        <ImageControl X="0" Y="0" Width="200" Height="500" ImageFile="side.png" Visible="yes" />
+    <Window Width="660" Height="540" HexStyle="100a0000" FontId="0" Caption="#(loc.Caption)">
+        <ImageControl X="0" Y="0" Width="200" Height="540" ImageFile="side.png" Visible="yes" />
         <Label X="216" Y="20" Width="-16" Height="34" FontId="1" Visible="yes" DisablePrefix="yes">#(loc.Title)</Label>
         <Label X="216" Y="54" Width="-16" Height="18" FontId="3" Visible="yes" DisablePrefix="yes">#(loc.InstallVersion)</Label>
         <ImageControl X="216" Y="78" Width="420" Height="2" ImageFile="rule.png" Visible="yes" />
