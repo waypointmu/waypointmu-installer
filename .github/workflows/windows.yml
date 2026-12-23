@@ -1,0 +1,77 @@
+# Builds WayPointMU-Setup-<version>.exe, the Windows installer (NSIS), from released parts: the client's Windows
+# program (a release of waypointmu/waypointmu-client at CLIENT_TAG), the signed libraries in SEED_LIBS, all from
+# versions.env. See "Windows installer" in the README.
+#
+# NEVER RUN YET. Written and checked for syntax only; the first run is the first test. It runs by hand only (no push,
+# tag or pull_request trigger, so tagging this repository does not start it). The setup is kept as a workflow
+# artifact; it is attached to a release only if you give release_tag.
+name: windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Attach the setup to this EXISTING release of this repository (leave empty to keep it as an artifact only)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: What it is built from
+        id: v
+        run: |
+          . ./versions.env
+          echo "gmcpkg=$GMCPKG_REF" >> "$GITHUB_OUTPUT"
+          cat versions.env
+      - uses: actions/checkout@v4
+        with:
+          repository: waypointmu/gmcpkg
+          ref: ${{ steps.v.outputs.gmcpkg }}
+          path: deps/gmcpkg
+      - uses: actions/checkout@v4
+        with:
+          repository: waypointmu/waypointmu-packages
+          path: deps/waypointmu-packages
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: deps/gmcpkg/go.mod
+      - name: Install makensis and 7z
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends nsis p7zip-full
+      - name: Build the installer
+        env:
+          GMCPKG_SRC: ${{ github.workspace }}/deps/gmcpkg
+          PACKAGES_DIR: ${{ github.workspace }}/deps/waypointmu-packages
+        run: ./scripts/build-windows.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WayPointMU-Setup-windows
+          path: |
+            dist/WayPointMU-Setup-*.exe
+            dist/WayPointMU-Setup-*.exe.sha256
+            dist/CONTENTS-windows.txt
+          if-no-files-found: error
+
+  attach:
+    if: ${{ inputs.release_tag != '' }}
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: WayPointMU-Setup-windows
+          path: dist
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: gh release upload "$TAG" dist/WayPointMU-Setup-*.exe dist/WayPointMU-Setup-*.exe.sha256 -R "$GITHUB_REPOSITORY" --clobber

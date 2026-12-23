@@ -8,8 +8,9 @@ installs with no questions when you give it `--yes`. This repository builds that
 everything specific to WayPointMU (`packages/WayPointMU/installer.lua`). The installer framework itself is
 [lsinst](https://github.com/waypointmu/lsinst) and knows nothing about WayPointMU.
 
-Windows and macOS: the desktop client has its own installers on the
-[client's releases](https://github.com/waypointmu/waypointmu-client/releases). This file is Linux only.
+macOS: the desktop client has its own disk image on the
+[client's releases](https://github.com/waypointmu/waypointmu-client/releases). Windows has a setup of its own, built here
+from the same pins; see [Windows installer](#windows-installer-not-yet-run). `WayPointMU-Setup` is Linux only.
 
 ## Contents
 
@@ -30,6 +31,7 @@ Windows and macOS: the desktop client has its own installers on the
   - [Building](#building)
   - [Taking newer parts, and releasing](#taking-newer-parts-and-releasing)
   - [Where the other things are made](#where-the-other-things-are-made)
+- [Windows installer (not yet run)](#windows-installer-not-yet-run)
 - [License](#license)
 
 ---
@@ -337,6 +339,43 @@ artifact. Every part is public, so no secrets are needed.
 * The clients are released from their own repositories by their own tags.
 * The installer framework is [lsinst](https://github.com/waypointmu/lsinst); a framework problem (the wizard, `PATH`
   handling, the install record) is fixed there and picked up by changing `LSINST_TAG`.
+
+## Windows installer (not yet run)
+
+`WayPointMU-Setup-<INSTALLER_VERSION>.exe`, an NSIS setup (`packages/windows/WayPointMU.nsi`, built by
+`scripts/build-windows.sh`, run by `.github/workflows/windows.yml`). **Nothing here has been run end to end**: the
+script compiles with `makensis` against stand-in files, and that is all that has been checked.
+
+**Inputs** (all from `versions.env`, which is the single source for both installers): the client's Windows program from
+the release `CLIENT_TAG` of waypointmu-client (checked against that release's `SHA256SUMS`); the libraries named in
+`SEED_LIBS` from a `waypointmu-packages` checkout, each verified with `gmcpkg` (built from `GMCPKG_REF`) against the
+trust root, which must equal `packages/WayPointMU/trust/gmcp-root-1.json`; and `INSTALLER_VERSION` for the version shown
+in Add/Remove Programs. The script prefers a release asset `WaypointMU-<version>-windows-amd64.exe`; the client's CI
+does not publish one yet, so it falls back to unpacking `waypointmu-client.exe` from the release's
+`WaypointMU-<version>-windows-amd64-setup.exe` with `7z`.
+
+**What it installs** (per machine, so it asks for administrator rights): `waypointmu-client.exe` and `uninstall.exe` in
+`C:\Program Files\itsnotyoutoday\WaypointMU`; the signed libraries in `...\libs`, where the client finds them
+and installs the ones missing from the user's own folder `%APPDATA%\WaypointMU` at its first start, offline (setup runs
+elevated, so it does not write there itself); Start menu and desktop shortcuts; the Add/Remove Programs entry (same key
+as the older Wails-made setup, so that is upgraded in place, in the folder it was installed in). The WebView2 runtime is
+fetched from Microsoft (signature checked) only if it is missing. There is no `wpmu` on Windows: the terminal client is
+released for Linux only.
+
+**Upgrading and closing:** running the setup over an install replaces the program and clears and refills `libs`, and
+leaves `%APPDATA%\WaypointMU` alone. If WaypointMU is running, setup (and the uninstaller) ask you to close it and
+retry; silently they stop with exit code 5. The uninstaller removes only the files setup put there and leaves user data.
+
+**Silent:** `WayPointMU-Setup-<version>.exe /S` (add `/D=C:\where`, last, to choose the folder).
+
+**Building:** `gh`, `go`, `makensis` (and `7z` for the fallback), the `gmcpkg` and `waypointmu-packages` checkouts as
+for Linux, then `scripts/build-windows.sh`; the result is `dist/WayPointMU-Setup-<version>.exe` with a `.sha256` file.
+Run it from Actions, workflow **windows** (manual only: it never starts on a push or a tag). The setup is kept as the
+artifact `WayPointMU-Setup-windows`; give `release_tag` (an existing release of this repository) to attach it there too.
+
+**Untested:** the whole build in CI; installing, upgrading over a Wails-made install, the running-program check, the
+uninstaller and the WebView2 step on real Windows; shortcuts and the registry entry. The setup is unsigned
+(SmartScreen will warn). The client's self-update does not use this file (it only updates the macOS disk image so far).
 
 ## License
 
