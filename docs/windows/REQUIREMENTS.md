@@ -87,7 +87,7 @@ Upgrade: over an existing install (WiX MSI or the NSIS build) the install folder
 
 ## 10. WiX implementation (first cut): decisions, schema, what is deferred
 
-Sources: `packages/windows-wix/` (`Bundle.wxs`, `Client.wxs`, `Library.wxs`, `theme/`, `components.json`), `scripts/windows-manifest.py`, `scripts/build-windows-wix.sh` (and `.ps1`), `.github/workflows/windows-wix.yml`. Status: the sources pass `wix build` parsing and validation on macOS as far as that host allows (see the README note); **none of it has been built to an .exe/.msi or run on Windows yet.**
+Sources: `packages/windows-wix/` (`Bundle.wxs`, `Client.wxs`, `Library.wxs`, `theme/`, `components.json`), `scripts/windows-manifest.py`, `scripts/build-windows-wix.sh` (and `.ps1`), `.github/workflows/windows-wix.yml`. Status (2026-12-23): the sources now **build on GitHub Actions (windows-latest)** to the client MSI, the 13 library MSIs, the bundle, an offline bundle, `manifest.json` and `SHA256SUMS` (run 51393635377, branch `windows-wix`); **none of it has been run on a Windows machine yet** (install, UI, upgrade and uninstall are untested).
 
 ### 10.1 Identities (stable for ever; never change them)
 
@@ -149,3 +149,11 @@ Cannot (WixStdBA): a Visual-Studio-style tree; selecting or greying dependent it
 - The per-user `HKCU\Software\Classes\AppUserModelId\WaypointMU` toast key the NSIS uninstaller deleted: a per-machine MSI cannot reach other users' hives, so it is left (harmless).
 - Checking the WebView2 bootstrapper's Authenticode signature (the NSIS script did): Burn checks the baked hash instead.
 - Everything in section 8 (live tests). Known unknowns until then: WixQuietExec command lines (running check, legacy uninstall), Burn InstallCondition with `OPT_*` after a Modify, Burn's SHA-512 matching the manifest's `sha512` field (the file is hashed by WiX from the same bytes), and the check box binding.
+
+
+## 11. Building on GitHub (what the first real build changed)
+
+- The workflow `windows-wix.yml` runs on every push to the branch `windows-wix` that touches `packages/windows-wix/**`, `scripts/windows-*`, `scripts/build-windows-wix.*` or the workflow itself, and by hand (`workflow_dispatch`, which GitHub only offers once the file is on the default branch). A push never attaches anything to a release: the `attach` job needs the `release_tag` input. The output is **unsigned**.
+- It checks out this repository, `waypointmu/gmcpkg` at `GMCPKG_REF` and `waypointmu/waypointmu-packages`; sets up .NET 8, Go and Python; installs the `wix` tool 5.0.2 and the BootstrapperApplications, Util and UI extensions at 5.0.2; 7-Zip and `gh` are preinstalled on the runner. Artifact: `WayPointMU-Setup-windows-wix`.
+- Fixes the first Windows build needed (the .wxs files compiled unchanged): the dotnet tools folder must be put on the bash PATH with `cygpath` (a `$USERPROFILE` with backslashes does not work); the runner exports `WIX` as the WiX 3 folder, so the script's executable override is now `WIX_EXE`; the copy of the MSIs into `dist` is skipped when they are already there.
+- **Offline bundle.** The normal bundle is small and downloads the MSIs from `manifest.json`'s URLs (release `v<INSTALLER_VERSION>` of this repository unless `base_url` is given). Those release assets do not exist until someone attaches the MSIs, so a bundle from CI cannot install by itself yet. `WayPointMU-Setup-Offline-<version>.exe` is the same bundle (same identity and UpgradeCode, same chain and options) with every package embedded (`Compressed="yes"`, no download URLs, WebView2 bootstrapper included): about 33 MB, installs with no network. Made by `windows-manifest.py manifest --embed` (writes `gen-offline`; the manifest it writes is scratch and not released). Use it for the first VM tests.
