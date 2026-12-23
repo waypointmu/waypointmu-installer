@@ -89,6 +89,7 @@ jobs:
           name: WayPointMU-Setup-windows-wix
           path: |
             dist/WayPointMU-Setup-*.exe
+            !dist/WayPointMU-Setup-QA-*.exe
             dist/manifest.json
             dist/*.msi
             dist/SHA256SUMS
