@@ -284,7 +284,7 @@ namespace WpmuBA
             Post(() => { if (form != null) form.SetOverall(total); });
         }
 
-        protected override void OnError(ErrorEventArgs e)
+        protected override void OnError(WixToolset.BootstrapperApplicationApi.ErrorEventArgs e)
         {
             base.OnError(e);
             Log("error " + e.ErrorCode + " " + e.PackageId + ": " + e.ErrorMessage);
