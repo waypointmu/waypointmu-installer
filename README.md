@@ -187,6 +187,19 @@ This is a beta. The most useful things to try, on any distribution you have:
    (`--component tui`).
 6. **Offline**: `--offline`, and with the network off.
 
+### Upgrading over an older install
+
+Run the new `WayPointMU-Setup` over the old one: it is the same install, replaced in place.
+
+* **What it replaces:** the programs (`~/.local/bin/wpmu`, `waypointmu-client`), wpmu's scripts (`~/.local/lib/wpmu`),
+  the menu entry, icons and Desktop shortcut, and it adds the new signed libraries to `~/.wpmu/pkgs` and `packages.json`.
+* **What it never touches:** your worlds, settings, `gmcpkg/state.json`, widget layouts, history and `~/.wpmurc`. An
+  uninstall leaves them too. `test/upgrade-native.sh` checks this byte for byte.
+* **A running WayPointMU stops the upgrade** (the installer says so and changes nothing). Quit it and run setup again, or
+  tick "Close WayPointMU if it is running" (`--opt stop_running=true`), which asks it to close and waits; it never kills.
+* **Newer releases than the ones inside the installer:** a terminal run tells you and asks; the graphical one has the
+  "Which versions of the clients" option; `--opt source=auto` takes the newer without asking, `--opt source=bundled` never looks.
+
 ### Reporting a problem
 
 Open an [issue](https://github.com/waypointmu/waypointmu-installer/issues) with:

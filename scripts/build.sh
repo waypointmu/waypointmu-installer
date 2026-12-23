@@ -47,6 +47,33 @@ fetch() {
   echo "$d"
 }
 
+# need REPO TAG ASSET...  stops with a clear message unless the release exists and carries every asset (the assets of
+# wpmu and the client are made by CI when their tag is pushed: build only after that run has finished)
+need() {
+  repo=$1; tag=$2; shift 2
+  have=$(gh release view "$tag" -R "$repo" --json assets --jq '.assets[].name' 2>/dev/null) ||
+    die "$repo has no release $tag (tag pushed? CI finished and published it?)"
+  for a in "$@"; do
+    printf '%s\n' "$have" | grep -qx -- "$a" ||
+      die "release $tag of $repo has no asset $a (CI still running, or it failed?). It has: $(printf '%s' "$have" | tr '\n' ' ')"
+  done
+}
+
+echo "== checking the releases are complete"
+wv=${WPMU_TAG#v}; cv=${CLIENT_TAG#v}
+need waypointmu/lsinst "$LSINST_TAG" lsinst-linux-amd64 lsinst-linux-arm64 lsinst-gui-linux-amd64
+need waypointmu/wpmu "$WPMU_TAG" "wpmu-$wv-linux-amd64.tar.gz"
+need waypointmu/waypointmu-client "$CLIENT_TAG" "WaypointMU-$cv-linux-amd64.tar.gz"
+# the libraries named in versions.env and in installer.lua are the same set, and each is in the registry checkout
+lua_seeds=$(sed -n 's/.*seed = "\([^"]*\)\.mudcpk".*/\1/p' packages/WayPointMU/installer.lua | sort | tr '\n' ' ')
+env_seeds=$(printf '%s\n' $SEED_LIBS | sort | tr '\n' ' ')
+[ "$lua_seeds" = "$env_seeds" ] || die "SEED_LIBS (versions.env) and the seed = lines of installer.lua differ:
+  versions.env: $env_seeds
+  installer.lua: $lua_seeds"
+for f in $SEED_LIBS; do
+  [ -f "$PACKAGES_DIR/packages/$f.mudcpk" ] || die "$f is not in $PACKAGES_DIR/packages (is the registry checkout at the sequence that published it?)"
+done
+
 echo "== lsinst $LSINST_TAG"
 ls_dir=$(fetch waypointmu/lsinst "$LSINST_TAG" 'lsinst-linux-*' 'lsinst-gui-linux-amd64')
 chmod +x "$ls_dir"/lsinst-*
@@ -60,7 +87,6 @@ cp -R packages/WayPointMU "$pkg"
 mkdir -p "$pkg/payload/client" "$pkg/payload/wpmu/bin" "$pkg/payload/wpmu/lib/wpmu" "$pkg/payload/libs" "$pkg/payload/tools" "$pkg/trust"
 
 echo "== wpmu $WPMU_TAG"
-wv=${WPMU_TAG#v}
 w_dir=$(fetch waypointmu/wpmu "$WPMU_TAG" "wpmu-$wv-linux-amd64.tar.gz")
 tar -xzf "$w_dir/wpmu-$wv-linux-amd64.tar.gz" -C "$work"
 w="$work/wpmu-$wv-linux-amd64"
@@ -70,12 +96,19 @@ cp -R "$w/lib/wpmu/wpmu" "$pkg/payload/wpmu/lib/wpmu/wpmu"
 [ -d "$w/lib/wpmu/docs" ] && cp -R "$w/lib/wpmu/docs" "$pkg/payload/wpmu/lib/wpmu/docs"
 
 echo "== client $CLIENT_TAG"
-cv=${CLIENT_TAG#v}
 c_dir=$(fetch waypointmu/waypointmu-client "$CLIENT_TAG" "WaypointMU-*-linux-amd64.tar.gz")
 tar -xzf "$c_dir"/WaypointMU-*-linux-amd64.tar.gz -C "$work"
 c=$(ls -d "$work"/WaypointMU-*-linux-amd64 | head -1)
 [ -x "$c/WaypointMU" ] || die "the client archive has no WaypointMU"
 cp -R "$c"/. "$pkg/payload/client/"
+# the client's own libs/ is replaced by the signed seed libraries below; anything in it the installer would not carry is a mistake
+if [ -d "$pkg/payload/client/libs" ]; then
+  for f in "$pkg"/payload/client/libs/*.mudcpk; do
+    [ -f "$f" ] || continue
+    b=$(basename "$f" .mudcpk)
+    case " $SEED_LIBS " in *" $b "*) ;; *) die "the client carries $b.mudcpk but SEED_LIBS has no $b (update SEED_LIBS and installer.lua to the client's set)";; esac
+  done
+fi
 rm -rf "$pkg/payload/client/libs" "$pkg/payload/client/install.sh"
 
 echo "== gmcpkg $GMCPKG_REF"

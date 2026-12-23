@@ -1,9 +1,9 @@
 -- WayPointMU installer: the terminal client (wpmu), the desktop client, and the
 -- libraries they use. Everything product-specific lives here; lsinst knows none of it.
 
-local INSTALLER_VERSION = "0.3.1-beta.8"  -- this installer's own (see versions.env)
-local VERSION = "0.3.1-beta.5"           -- the desktop client's
-local WPMU_VERSION = "0.3.0-beta.8"
+local INSTALLER_VERSION = "0.4.5-beta.3"  -- this installer's own (see versions.env)
+local VERSION = "0.4.5-beta.3"           -- the desktop client's
+local WPMU_VERSION = "0.4.5-beta.3"
 local REPO    = "https://raw.githubusercontent.com/waypointmu/waypointmu-packages/main"
 local ROOT    = "trust/gmcp-root-1.json"   -- the root the clients trust (public)
 
@@ -16,8 +16,11 @@ installer.meta{
   homepage = "https://github.com/waypointmu",
   summary = "WayPointMU is a modern MU* client for the terminal and the desktop.",
   capabilities = { "filesystem", "process", "network" },
-  -- bundled by default; `--source auto` also looks for newer releases
-  source = "bundled",
+  -- the copies in this installer, unless a newer release exists online and the person says to take it (a terminal
+  -- run asks; the graphical one has the "Which versions" option; --opt source=auto takes the newer without asking)
+  source = "ask",
+  -- the releases are betas for now: the newest beta or stable counts as "newer"
+  channel = "beta",
 }
 
 -- Where things go (docs: LAYOUT.md).
@@ -73,10 +76,87 @@ installer.option{
   when = function(ctx) return ctx.gui end,
 }
 installer.option{
+  id = "source", type = "choice", default = "ask",
+  label = "Which versions of the clients to install",
+  description = "The clients in this installer always work offline. When a newer release exists on GitHub, \"ask\" tells you and asks in a terminal (the graphical installer then keeps its own copy); \"Newer release\" takes it; \"The versions in this installer\" never looks.",
+  choices = {
+    { value = "ask", label = "Ask me when a newer release exists" },
+    { value = "auto", label = "Newer release from GitHub if there is one" },
+    { value = "bundled", label = "The versions in this installer" },
+  },
+}
+installer.option{
+  id = "stop_running", type = "bool", default = false,
+  label = "Close WayPointMU if it is running",
+  description = "Installing over a running WayPointMU would change its programs and libraries under it. Leave this off to be asked to quit it yourself; switch it on to let the installer ask it to close (it is never forced).",
+}
+installer.option{
   id = "update_libs", type = "bool", default = true,
   label = "Download the newest libraries",
   description = "Fetch the latest signed libraries from the WayPointMU repository. Without a connection the copies in this installer are used.",
 }
+
+-- A running WayPointMU ---------------------------------------------------------
+-- Installing over a running client or wpmu would replace its programs, scripts and libraries under it. The files
+-- are swapped by rename (so nothing breaks), but the program keeps the old ones in memory and the libraries it has
+-- loaded change. So setup looks for programs of this install that are running, and either asks the person to quit
+-- them, or (the option) asks them to close with SIGTERM, which both clients treat as a normal exit, and waits.
+-- It never kills. Only this install's own programs are looked for (what /proc/<pid>/exe points to).
+local FIND_RUNNING = [[
+proc=${WPMU_SETUP_PROC:-/proc}
+me=$(id -u)
+for p in "$proc"/[0-9]*; do
+  e=$(readlink "$p/exe" 2>/dev/null) || continue
+  e=${e% (deleted)}
+  for want in "$@"; do
+    if [ "$e" = "$want" ]; then
+      pid=${p##*/}
+      owner=$(stat -c %u "$p" 2>/dev/null || stat -f %u "$p" 2>/dev/null || echo "$me")
+      echo "$pid $owner $e"
+    fi
+  done
+done
+exit 0
+]]
+
+local function running_programs(ctx)
+  local r = ctx:run{ argv = { "sh", "-c", FIND_RUNNING, "find", ctx.paths.bin .. "/wpmu", ctx.paths.bin .. "/waypointmu-client" },
+    allow_failure = true, timeout = "15s" }
+  local out = {}
+  for pid, owner, exe in r.stdout:gmatch("(%d+) (%d+) ([^\n]+)") do
+    out[#out + 1] = { pid = pid, owner = owner, exe = exe }
+  end
+  return out
+end
+
+installer.on("pre_install", function(ctx)
+  local found = running_programs(ctx)
+  if #found == 0 then return end
+  local names = {}
+  for _, f in ipairs(found) do names[#names + 1] = f.exe:match("([^/]+)$") .. " (process " .. f.pid .. ")" end
+  local list = table.concat(names, ", ")
+  if not ctx.options.stop_running then
+    error("WayPointMU is running: " .. list .. ". Quit it (every window and every wpmu), then run this setup again; " ..
+      "or run it with the option \"Close WayPointMU if it is running\" (--opt stop_running=true).", 0)
+  end
+  local me = ctx:run{ argv = { "id", "-u" }, allow_failure = true }.stdout:gsub("%s+", "")
+  local pids = {}
+  for _, f in ipairs(found) do
+    if f.owner ~= me then
+      error("WayPointMU is running for another user: " .. list .. ". Ask them to quit it, then run this setup again.", 0)
+    end
+    pids[#pids + 1] = f.pid
+  end
+  ctx:log("info", "Asking WayPointMU to close: " .. list)
+  local argv = { "kill", "-TERM" }
+  for _, pid in ipairs(pids) do argv[#argv + 1] = pid end
+  ctx:run{ argv = argv, allow_failure = true }
+  for _ = 1, 20 do
+    ctx:run{ argv = { "sleep", "0.5" }, allow_failure = true }
+    if #running_programs(ctx) == 0 then return end
+  end
+  error("WayPointMU did not close within ten seconds (" .. list .. "). Quit it yourself, then run this setup again.", 0)
+end)
 
 -- Clients -------------------------------------------------------------------
 
@@ -163,17 +243,43 @@ installer.component{
 
 installer.group{ id = "libs", title = "Install WayPointMU Libraries" }
 
+-- The desktop client's own widget libraries: they need the desktop client, and each needs layout-core and the art kit.
+local WIDGET = { platform = "waypointmu-client", gui = true, default = true }
+local function widget(t)
+  t.platform, t.gui, t.default = WIDGET.platform, WIDGET.gui, WIDGET.default
+  t.depends = t.depends or { "gui", "lib-layout-core", "lib-waypoint-art-kit" }
+  return t
+end
+
+-- name-version.mudcpk must be in SEED_LIBS of versions.env (scripts/build.sh checks it, and that the client's own
+-- libs/ has nothing newer)
 local LIBS = {
   { name = "tf-lib", title = "Standard TF Library", seed = "tf-lib-5.0.8.mudcpk", version = "5.0.8",
     required = true, desc = "The TinyFugue standard library both clients are built on." },
   { name = "cairn-tf", title = "Cairn TF Library", seed = "cairn-tf-0.1.4.mudcpk", version = "0.1.4",
     required = true, desc = "WayPointMU's own TF library: the boot layer and panel keys of both clients." },
-  { name = "help", title = "Help Library", seed = "help-0.2.4.mudcpk", version = "0.2.4",
+  { name = "help", title = "Help Library", seed = "help-0.3.1.mudcpk", version = "0.3.1",
     default = true, desc = "The help topics shown by wpmu and the desktop client." },
   { name = "object-editor-client", id = "lib-object-editor", title = "Object Editor",
     seed = "object-editor-client-1.2.0.mudcpk", version = "1.2.0", default = true, gui = true,
     platform = "waypointmu-client", depends = { "gui" },
     desc = "Edit MUSH objects, attributes and code in a window of the desktop client." },
+  widget{ name = "layout-core", title = "Layout Core", seed = "layout-core-0.1.4.mudcpk", version = "0.1.4",
+    depends = { "gui" }, desc = "The panel and layout machinery the desktop client's widgets are built on." },
+  widget{ name = "waypoint-art-kit", title = "Waypoint Art Kit", seed = "waypoint-art-kit-0.1.0.mudcpk", version = "0.1.0",
+    depends = { "gui" }, desc = "Shared artwork for the desktop client's widgets." },
+  widget{ name = "waypoint-chat", title = "Waypoint Chat", seed = "waypoint-chat-0.2.12.mudcpk", version = "0.2.12",
+    desc = "The chat window: channels, tells and history." },
+  widget{ name = "waypoint-quickbar", title = "Waypoint Quickbar", seed = "waypoint-quickbar-0.1.5.mudcpk", version = "0.1.5",
+    desc = "A bar of buttons for the commands you use most." },
+  widget{ name = "waypoint-vitals", title = "Waypoint Vitals", seed = "waypoint-vitals-0.1.2.mudcpk", version = "0.1.2",
+    desc = "Health and status bars." },
+  widget{ name = "waypoint-mapper", title = "Waypoint Mapper", seed = "waypoint-mapper-0.2.2.mudcpk", version = "0.2.2",
+    desc = "The automapper." },
+  widget{ name = "waypoint-favlayouts", title = "Waypoint Layouts", seed = "waypoint-favlayouts-0.4.2.mudcpk", version = "0.4.2",
+    depends = { "gui" }, desc = "Favourite window layouts, per world." },
+  widget{ name = "waypoint-contrib", title = "Waypoint Contributed Widgets", seed = "waypoint-contrib-0.1.1.mudcpk", version = "0.1.1",
+    desc = "Widgets contributed by players." },
 }
 
 local STAGED = {}   -- absolute paths of the library files to install, in order

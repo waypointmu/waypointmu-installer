@@ -20,6 +20,10 @@ for l in tf-lib cairn-tf help; do [ -d "$HOME/.wpmu/pkgs/$l" ] || fail "$l missi
 idx="$HOME/.wpmu/packages.json"
 grep -q '"waypointmu/object-editor-client"' "$idx" || { cat "$HOME/install.log"; fail "the object editor is not in $idx"; }
 [ -f "$HOME/.wpmu/pkgs/object-editor-client/1.2.0/mudpackage.json" ] || fail "the object editor's files and manifest are not in pkgs/"
+# the desktop client's widget libraries are carried too (versions.env SEED_LIBS)
+for w in waypoint-chat/0.2.12 waypoint-quickbar/0.1.5 layout-core/0.1.4 waypoint-art-kit/0.1.0; do
+  [ -f "$HOME/.wpmu/pkgs/$w/mudpackage.json" ] || fail "the widget library $w is not in pkgs/"
+done
 "$HOME/.local/bin/wpmu" --libs | grep -q "^tf-lib .*: $HOME/.wpmu/pkgs/tf-lib" || fail "wpmu does not find its library"
 "$HOME/.local/bin/wpmu" --libs | grep -q object-editor && fail "the desktop client's package shows up as one of wpmu's libraries"
 
