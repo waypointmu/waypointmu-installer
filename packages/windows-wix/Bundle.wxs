@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  WayPointMU Setup: the Burn bundle. A SMALL bootstrapper: branding, the theme and the baked manifest. The client MSI and
+  each library MSI are DOWNLOADED at install time from the URLs in manifest.json and verified against the hashes baked in
+  here; Burn refuses a payload whose hash differs. Nothing in this file names a version, URL or hash: they come from the
+  generated includes (scripts/windows-manifest.py), so the bundle and the manifest that ships beside it cannot disagree.
+
+    wix build Bundle.wxs -arch x64 -ext WixToolset.BootstrapperApplications.wixext -ext WixToolset.Util.wixext
+        -i <work>/gen -d GenDir=<work>/gen -d IconFile=<icon.ico> -o WayPointMU-Setup-<version>.exe
+  (scripts/build-windows-wix.sh does it, after building the MSIs and the manifest.)
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+  <?include manifest-defines.wxi?>
+  <?ifndef GenDir?><?error GenDir is not defined (use scripts/build-windows-wix.sh)?><?endif?>
+  <?ifndef IconFile?><?error IconFile is not defined?><?endif?>
+
+  <!-- UpgradeCode of the bundle: stable for ever, recorded in docs/windows/REQUIREMENTS.md. A newer bundle with this
+       code upgrades an older one. (The client MSI has its own, different UpgradeCode, in Client.wxs.) -->
+  <Bundle Name="WayPointMU" Version="$(BundleVersion)" Manufacturer="itsnotyoutoday"
+          UpgradeCode="A4DFB9F7-5CF8-46A9-BCEC-8FE854D2F45D"
+          AboutUrl="https://github.com/waypointmu/waypointmu-installer"
+          IconSourceFile="$(IconFile)" Compressed="no" DisableModify="no">
+
+    <BootstrapperApplication>
+      <bal:WixStandardBootstrapperApplication
+          ThemeFile="$(GenDir)\thm.xml" LocalizationFile="$(GenDir)\thm.wxl" LicenseFile="$(GenDir)\license.rtf"
+          ShowVersion="yes" SuppressRepair="no" />
+    </BootstrapperApplication>
+
+    <bal:Condition Message="WayPointMU needs 64-bit Windows 10 or later.">VersionNT64 AND VersionNT &gt;= v10.0</bal:Condition>
+
+    <!-- install place: the folder of an existing install is reused (this setup's own record, else the NSIS/Wails-era
+         uninstall key itsnotyoutodayWaypointMU); otherwise Program Files. Passed to the client MSI as INSTALLFOLDER. -->
+    <Variable Name="InstallFolder" Type="formatted" Value="[ProgramFiles64Folder]itsnotyoutoday\WaypointMU" />
+    <util:RegistrySearch Id="SearchLegacyInstall" Root="HKLM" Bitness="always64" Variable="LegacyInstallDir"
+        Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\itsnotyoutodayWaypointMU" Value="InstallLocation" />
+    <util:RegistrySearch Id="SearchOwnInstall" Root="HKLM" Bitness="always64" Variable="OwnInstallDir"
+        Key="SOFTWARE\itsnotyoutoday\WaypointMU" Value="InstallDir" After="SearchLegacyInstall" />
+    <SetVariable Id="InstallFolder" Value="[LegacyInstallDir]" Condition="LegacyInstallDir" After="SearchOwnInstall" />
+    <SetVariable Id="InstallFolder" Value="[OwnInstallDir]" Condition="OwnInstallDir" After="SearchOwnInstall" />
+
+    <!-- WebView2 Runtime present? (same two places the NSIS build looked) -->
+    <util:RegistrySearch Id="SearchWebView2Machine" Root="HKLM" Bitness="always64" Result="exists" Variable="WebView2Machine"
+        Key="SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" Value="pv" />
+    <util:RegistrySearch Id="SearchWebView2User" Root="HKCU" Result="exists" Variable="WebView2User"
+        Key="Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" Value="pv" />
+    <Variable Name="WebView2Present" Type="numeric" Value="0" />
+    <SetVariable Id="WebView2Present" Value="1" Type="numeric" Condition="WebView2Machine OR WebView2User"
+                 After="SearchWebView2User" />
+
+    <?include manifest-vars.wxi?>
+
+    <Chain>
+      <?include manifest-chain.wxi?>
+    </Chain>
+  </Bundle>
+</Wix>
