@@ -509,11 +509,11 @@ def cmd_manifest(a):
             f.write('  <?define %s="%s"?>\n' % (k, xml_attr(v)))
         f.write("</Include>\n")
     with open(os.path.join(gen, "manifest-vars.wxi"), "w", encoding="utf-8", newline="\n") as f:
-        f.write(hdr + "<Include %s>\n" % ns)
-        f.write("  <!-- one switch per optional library; set on the Options page or on the command line (OPT_chat=1) -->\n")
+        f.write(hdr + '<Include %s xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal">\n' % ns)
+        f.write("  <!-- one switch per optional library; set on the Options page or on the command line (OPT_waypoint_chat=1): bal:Overridable is what lets the command line set them -->\n")
         for l in libs:
             if not l["required"]:
-                f.write('  <Variable Name="OPT_%s" Type="numeric" Value="%d" />\n' % (ident(l["id"]), 1 if l["default_on"] else 0))
+                f.write('  <Variable Name="OPT_%s" Type="numeric" Value="%d" bal:Overridable="yes" />\n' % (ident(l["id"]), 1 if l["default_on"] else 0))
         f.write("</Include>\n")
     with open(os.path.join(gen, "manifest-chain.wxi"), "w", encoding="utf-8", newline="\n") as f:
         f.write(hdr + "<Include %s>\n" % ns)
