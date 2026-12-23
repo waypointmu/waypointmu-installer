@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "dgSpecHash": "s/tWy9alx7U=",
+  "success": false,
+  "projectFilePath": "/Users/rock/mush/worktrees/windows-gmcpkg/packages/windows-wix/ba/WpmuBA.csproj",
+  "expectedPackageFiles": [
+    "/Users/rock/.nuget/packages/microsoft.netframework.referenceassemblies/1.0.3/microsoft.netframework.referenceassemblies.1.0.3.nupkg.sha512",
+    "/Users/rock/.nuget/packages/wixtoolset.bootstrapperapplicationapi/5.0.2/wixtoolset.bootstrapperapplicationapi.5.0.2.nupkg.sha512"
+  ],
+  "logs": [
+    {
+      "code": "NU1101",
+      "level": "Error",
+      "message": "Unable to find package Microsoft.NETFramework.ReferenceAssemblies.net462. No packages exist with this id in source(s): /opt/homebrew/Cellar/dotnet/9.0.7/libexec/library-packs, /private/tmp/claude-501/s/704924770326/scratchpad/feed",
+      "libraryId": "Microsoft.NETFramework.ReferenceAssemblies.net462",
+      "targetGraphs": [
+        ".NETFramework,Version=v4.6.2"
+      ]
+    }
+  ]
+}

@@ -1,17 +1,20 @@
-# Builds the WiX Windows installer (docs/windows/REQUIREMENTS.md): a small Burn bootstrapper WayPointMU-Setup-<version>.exe,
-# the client MSI, one MSI per library, manifest.json and SHA256SUMS. Runs on pushes to the branch windows-wix (so it can be tested before it is on main) and by hand; no tag or
-# pull_request trigger, so tagging this repository never starts it. Everything is kept as a workflow artifact; it is attached to
-# a release ONLY if release_tag is given, and that release must already exist (this workflow never creates one).
-# Not signed: there is no Authenticode certificate yet (SmartScreen will warn). The bundle's download URLs point at the
-# release of this repository for v<INSTALLER_VERSION> (or base_url), so the MSIs must be attached to that release for an
-# installer built from this run to find them.
+# Builds the WiX Windows installer (docs/windows/REQUIREMENTS.md): ONE file, WayPointMU-Setup-<version>.exe, with the client MSI,
+# the setup window (a managed Burn bootstrapper application), gmcpkg.exe (cross-compiled from the pinned GMCPKG_REF) and the
+# registry trust root inside, plus manifest.json and SHA256SUMS. There are no library MSIs: the libraries are fetched from the
+# central signed registry by gmcpkg while setup runs, the way the Linux installer does it.
+# Runs on pushes to the branch windows-gmcpkg (so it can be tested before it is on main) and by hand; no tag or pull_request
+# trigger, so tagging this repository never starts it. Everything is kept as a workflow artifact; it is attached to a release
+# ONLY if release_tag is given, and that release must already exist (this workflow never creates one). The attach step ADDS the
+# Windows files to the release and MERGES their lines into the release's SHA256SUMS (it never replaces the Linux lines).
+# Not signed: there is no Authenticode certificate yet (SmartScreen will warn).
 name: windows-wix
 
 on:
   push:
-    branches: [windows-wix, windows-wix-fixes]
+    branches: [windows-gmcpkg]
     paths:
       - 'packages/windows-wix/**'
+      - 'packages/WayPointMU/trust/**'
       - 'versions.env'
       - 'scripts/windows-*'
       - 'scripts/build-windows-wix.*'
@@ -20,10 +23,6 @@ on:
     inputs:
       release_tag:
         description: 'Attach the outputs to this EXISTING release of this repository (empty: keep them as an artifact only)'
-        required: false
-        default: ''
-      base_url:
-        description: 'URL the manifest and bundle download the MSIs from (empty: the release download URL of v<INSTALLER_VERSION>)'
         required: false
         default: ''
 
@@ -77,32 +76,26 @@ jobs:
         env:
           GMCPKG_SRC: ${{ github.workspace }}/deps/gmcpkg
           PACKAGES_DIR: ${{ github.workspace }}/deps/waypointmu-packages
-          BASE_URL: ${{ inputs.base_url }}
         run: |
           export PATH="$(cygpath -u "$USERPROFILE")/.dotnet/tools:/c/Program Files/7-Zip:$PATH"
-          which wix 7z python3 gh go
-          # --qa-base-url also builds WayPointMU-Setup-QA-<ver>.exe, an online bundle that downloads from a test host on the
-          # machine under test (http://127.0.0.1:8099), so the download path can be tested before any release exists
-          qa=http://127.0.0.1:8099
-          if [ -n "$BASE_URL" ]; then ./scripts/build-windows-wix.sh --base-url "$BASE_URL" --qa-base-url $qa; else ./scripts/build-windows-wix.sh --qa-base-url $qa; fi
+          which wix 7z python3 gh go dotnet
+          ./scripts/build-windows-wix.sh
       - uses: actions/upload-artifact@v4
         with:
           name: WayPointMU-Setup-windows-wix
           path: |
             dist/WayPointMU-Setup-*.exe
-            !dist/WayPointMU-Setup-QA-*.exe
             dist/manifest.json
-            dist/*.msi
             dist/SHA256SUMS
           if-no-files-found: error
-      # the QA bundle downloads from a test host on the machine under test, so it is kept apart and is never attached
+      # kept for the tests: the pieces the build checked, to compare with what lands on a machine
       - uses: actions/upload-artifact@v4
         with:
-          name: WayPointMU-Setup-windows-wix-qa
+          name: WayPointMU-Setup-windows-wix-parts
           path: |
-            dist/WayPointMU-Setup-QA-*.exe
-            dist/manifest-qa.json
-            dist/SHA256SUMS-QA
+            build/windows-wix/gmcpkg.exe
+            build/windows-wix/gen/libs.json
+            build/windows-wix/msi/*.msi
           if-no-files-found: error
 
   attach:
@@ -116,13 +109,18 @@ jobs:
         with:
           name: WayPointMU-Setup-windows-wix
           path: dist
-      - name: Attach to the release
+      - name: Attach to the release (adds the two files, merges SHA256SUMS)
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.release_tag }}
-        run: gh release upload "$TAG" dist/* -R "$GITHUB_REPOSITORY" --clobber
-      - uses: actions/checkout@v4
-        with:
-          path: src
-      - name: Check that the published files are the ones the bundle was built with
-        run: python3 src/scripts/windows-manifest.py check --online --manifest dist/manifest.json
+        run: |
+          set -eu
+          mkdir -p merged
+          # the release's current SHA256SUMS (the Linux entries); a release without one starts empty
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p SHA256SUMS -D merged --clobber 2>/dev/null || : > merged/SHA256SUMS
+          # drop only the lines for the files this workflow uploads, then append ours: nothing else is touched
+          grep -v -E '[ *](WayPointMU-Setup-[0-9][^ ]*\.exe|manifest\.json)$' merged/SHA256SUMS > merged/keep || true
+          cat merged/keep dist/SHA256SUMS > merged/SHA256SUMS.new
+          mv merged/SHA256SUMS.new merged/SHA256SUMS
+          cat merged/SHA256SUMS
+          gh release upload "$TAG" dist/WayPointMU-Setup-*.exe dist/manifest.json merged/SHA256SUMS -R "$GITHUB_REPOSITORY" --clobber

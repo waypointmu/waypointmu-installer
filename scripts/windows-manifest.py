@@ -4,10 +4,13 @@
 Runs on macOS, Linux and Windows CI (python3 only; needs gh, 7z and, for `fetch`, go + git). Subcommands, in build order:
 
   fetch     versions.env + the client's GitHub release + the signed registry checkout -> WORK/waypointmu-client.exe,
-            WORK/libs/*.mudcpk (each verified with gmcpkg), WORK/inputs.json, WORK/libs.tsv, WORK/build.env
-  theme     WORK/gen/{thm.xml,thm.wxl,license.rtf,side.png,...}: the WixStdBA theme for this manifest's libraries
-  manifest  WORK/msi/*.msi (built from the above) + the WebView2 bootstrapper -> OUT/manifest.json and
-            WORK/gen/{manifest-defines,manifest-vars,manifest-chain}.wxi, so the bundle bakes exactly what ships
+            WORK/gmcpkg.exe (the Windows build of gmcpkg at GMCPKG_REF), WORK/inputs.json, WORK/build.env. The libraries
+            themselves are NOT carried: the registry checkout is read only to learn each library's title, description and
+            requirements (and to check them against the trust root); at install time gmcpkg fetches them from the registry.
+  theme     WORK/gen/{libs.json,license.rtf,side.png,rule.png}: what the setup window (the managed bootstrapper
+            application, packages/windows-wix/ba) reads at run time
+  manifest  WORK/msi/*.msi + the WebView2 bootstrapper -> OUT/manifest.json and WORK/gen/{manifest-defines,manifest-vars,
+            manifest-chain}.wxi, so the bundle bakes exactly what ships
   check     compares an existing manifest.json with the files it names (used after the bundle is built)
 
 Nothing about a version, URL or hash is typed in by hand anywhere: they come from versions.env, the release, the registry
@@ -181,7 +184,7 @@ def cmd_fetch(a):
             die("%s is empty in versions.env" % k)
     work = os.path.abspath(a.work)
     shutil.rmtree(work, ignore_errors=True)
-    for d in ("dl", "libs", "gen", "msi"):
+    for d in ("dl", "gen", "msi"):
         os.makedirs(os.path.join(work, d))
     if not shutil.which("gh"):
         die("gh is needed (GH_TOKEN set)")
@@ -229,6 +232,8 @@ def cmd_fetch(a):
         die("the registry's root/1.json differs from packages/WayPointMU/trust/gmcp-root-1.json")
     commit = run(["git", "-C", pkgs, "rev-parse", "HEAD"]).strip()
     gmcpkg = a.gmcpkg or build_gmcpkg(env["GMCPKG_REF"], os.path.abspath(a.gmcpkg_src), work)
+    win_gmcpkg = build_gmcpkg(env["GMCPKG_REF"], os.path.abspath(a.gmcpkg_src), work, windows=True)
+    shutil.copy(pinned if os.path.isfile(pinned) else root, os.path.join(work, "gmcp-root-1.json"))
 
     meta = json.load(open(os.path.join(WIX_DIR, "components.json"), encoding="utf-8"))["libraries"]
     libs = []
@@ -244,7 +249,6 @@ def cmd_fetch(a):
             mp = json.loads(z.read("mudpackage.json").decode("utf-8"))
         if mp.get("version") != ver:
             die("%s: mudpackage.json says version %s" % (nv, mp.get("version")))
-        shutil.copy(src, os.path.join(work, "libs", nv + ".mudcpk"))
         reqs = [(r["id"].split("/")[-1], r.get("version", "*")) for r in mp.get("requires", [])]
         m = meta.get(name, {})
         libs.append({
@@ -255,6 +259,7 @@ def cmd_fetch(a):
             "default_on": bool(m.get("default_on", False)) or bool(m.get("required", False)),
             "upgrade_code": str(uuid.uuid5(UPGRADE_NS, "waypointmu-library:" + name)).upper(),
             "registry_url": "https://raw.githubusercontent.com/%s/%s/packages/%s.mudcpk" % (REGISTRY_REPO, commit, nv),
+            "root_requires": reqs,
         })
     ids = {l["id"]: l for l in libs}
     for l in libs:
@@ -279,27 +284,30 @@ def cmd_fetch(a):
         "client": {"tag": tag, "version": cv, "msi_version": numeric_version(cv), "asset": asset,
                    "asset_sha256": verify_release_asset(CLIENT_REPO, tag, dl, asset), "exe": "waypointmu-client.exe",
                    "exe_sha256": client_exe_sha},
-        "registry": {"repo": REGISTRY_REPO, "commit": commit},
+        "registry": {"repo": REGISTRY_REPO, "commit": commit, "url": "https://raw.githubusercontent.com/%s/main" % REGISTRY_REPO},
+        "gmcpkg": {"ref": env["GMCPKG_REF"], "file": "gmcpkg.exe", "sha256": sha256_of(win_gmcpkg)},
+        "trust_root": {"file": "gmcp-root-1.json", "sha256": sha256_of(os.path.join(work, "gmcp-root-1.json"))},
         "libraries": libs,
     }
+    if os.path.abspath(win_gmcpkg) != os.path.join(work, "gmcpkg.exe"):
+        shutil.copy(win_gmcpkg, os.path.join(work, "gmcpkg.exe"))
     json.dump(inputs, open(os.path.join(work, "inputs.json"), "w"), indent=2)
-    with open(os.path.join(work, "libs.tsv"), "w", encoding="utf-8", newline="\n") as f:
-        for l in libs:
-            f.write("\t".join([l["id"], l["version"], l["file"], l["upgrade_code"], l["title"]]) + "\n")
     with open(os.path.join(work, "build.env"), "w", encoding="utf-8", newline="\n") as f:
         f.write("INSTALLER_VERSION=%s\nBUNDLE_VERSION=%s\nCLIENT_VERSION=%s\nCLIENT_MSI_VERSION=%s\n" % (
             iv, inputs["bundle_version"], cv, inputs["client"]["msi_version"]))
     print("fetched client %s and %d libraries into %s" % (tag, len(libs), work))
 
 
-def build_gmcpkg(ref, src, work):
+def build_gmcpkg(ref, src, work, windows=False):
     if not shutil.which("go"):
         die("go is needed (to build gmcpkg, which checks the libraries' signatures) or pass --gmcpkg")
     head = run(["git", "-C", src, "rev-parse", "HEAD"]).strip()
     if head != ref:
         die("%s is at %s, versions.env GMCPKG_REF is %s" % (src, head, ref))
-    out = os.path.join(work, "gmcpkg-host" + (".exe" if os.name == "nt" else ""))
+    out = os.path.join(work, "gmcpkg.exe" if windows else "gmcpkg-host" + (".exe" if os.name == "nt" else ""))
     env = dict(os.environ, GOWORK="off", CGO_ENABLED="0")
+    if windows:
+        env.update(GOOS="windows", GOARCH="amd64")  # cross-compiled: the same pinned source on every build host
     r = subprocess.run(["go", "build", "-trimpath", "-o", out, "./cmd/gmcpkg"], cwd=src, env=env,
                        capture_output=True, text=True)
     if r.returncode != 0:
@@ -365,32 +373,22 @@ def license_rtf(path):
 
 
 def cmd_theme(a):
+    """what the setup window reads at run time: the library list as the build knew it (the window asks the registry,
+    through gmcpkg, for the current versions), the licence text and the two images"""
     work = os.path.abspath(a.work)
     inputs = json.load(open(os.path.join(work, "inputs.json")))
     gen = os.path.join(work, "gen")
     os.makedirs(gen, exist_ok=True)
-    libs = inputs["libraries"]
-    ids = {l["id"]: l for l in libs}
-    boxes, y = [], 254
-    for l in libs:
-        if l["required"]:
-            continue
-        label = "%s %s" % (l["title"], l["version"])
-        if l["requires"]:
-            label += "  (needs " + ", ".join(ids[r]["title"] for r in l["requires"]) + ")"
-        boxes.append('            <Checkbox Name="OPT_%s" X="226" Y="%d" Width="-16" Height="18" TabStop="yes" FontId="0">%s</Checkbox>'
-                     % (ident(l["id"]), y, xml_attr(label).replace("&quot;", '"')))
-        y += 19
-    if y > 540 - 60:
-        die("too many optional libraries for the options page (%d); the custom bootstrapper replaces this page" % len(boxes))
-    tpl = open(os.path.join(WIX_DIR, "theme", "thm.xml.in"), encoding="utf-8").read()
-    open(os.path.join(gen, "thm.xml"), "w", encoding="utf-8", newline="\n").write(
-        tpl.replace("@@LIBRARY_CHECKBOXES@@", "\n".join(boxes)))
-    shutil.copy(os.path.join(WIX_DIR, "theme", "thm.wxl"), gen)
-    for img in ("side.png", "logo.png", "rule.png"):
+    libs = [{"id": l["id"], "title": l["title"], "description": l["description"], "version": l["version"],
+             "group": l["group"], "file": l["file"], "required": l["required"], "default_on": l["default_on"],
+             "requires": l["requires"]} for l in inputs["libraries"]]
+    doc = {"registry": inputs["registry"]["url"], "root": "gmcp-root-1.json", "libraries": libs}
+    with open(os.path.join(gen, "libs.json"), "w", encoding="utf-8", newline="\n") as f:
+        json.dump(doc, f, indent=1)
+    for img in ("side.png", "rule.png"):
         shutil.copy(os.path.join(WIX_DIR, "theme", "images", img), gen)
     license_rtf(os.path.join(gen, "license.rtf"))
-    print("theme written to", gen)
+    print("setup window data written to", gen)
 
 
 # ---------------------------------------------------------------- manifest
@@ -430,32 +428,16 @@ def cmd_manifest(a):
     inputs = json.load(open(os.path.join(work, "inputs.json")))
     libs = inputs["libraries"]
     cv, iv = inputs["client"]["version"], inputs["installer_version"]
-    base = a.base_url.rstrip("/")
     msi = os.path.join(work, "msi")
     gen = os.path.join(work, "gen")
-    embed = getattr(a, "embed", False)
-    variant = getattr(a, "variant", None)
-    if variant:
-        # a second ONLINE bundle for QA: same chain, but the download URLs start at --base-url (for example a test host on
-        # the machine under test). Its includes go to gen-<variant>; its manifest to --out. Never the released one.
-        shutil.rmtree(gen + "-" + variant, ignore_errors=True)
-        shutil.copytree(gen, gen + "-" + variant)
-        gen = gen + "-" + variant
-    if embed:
-        # the OFFLINE variant: same theme and variables, but every package is carried inside the bundle (Compressed="yes",
-        # no DownloadUrl), so installing it needs no network. Its includes go to gen-offline; the manifest goes to a
-        # scratch folder and is NOT the released one.
-        shutil.rmtree(gen + "-offline", ignore_errors=True)
-        shutil.copytree(gen, gen + "-offline")
-        gen = gen + "-offline"
     os.makedirs(gen, exist_ok=True)
     out = os.path.abspath(a.out)
     os.makedirs(out, exist_ok=True)
 
     def entry(cid, kind, title, version, fname, path, **kw):
         s256, s512, size = hashes(path)
-        e = {"id": cid, "kind": kind, "title": title, "version": version, "url": "%s/%s" % (base, fname),
-             "file": fname, "sha256": s256, "sha512": s512, "size": size}
+        e = {"id": cid, "kind": kind, "title": title, "version": version, "file": fname, "sha256": s256, "sha512": s512,
+             "size": size, "embedded": True}
         e.update(kw)
         return e
 
@@ -468,16 +450,21 @@ def cmd_manifest(a):
                        source={"release": "%s %s" % (CLIENT_REPO, inputs["client"]["tag"]),
                                "asset": inputs["client"]["asset"], "asset_sha256": inputs["client"]["asset_sha256"],
                                "exe_sha256": inputs["client"]["exe_sha256"]}))
+    gpath = os.path.join(work, "gmcpkg.exe")
+    comps.append(entry("gmcpkg", "tool", "gmcpkg (package tool, Windows build)", inputs["gmcpkg"]["ref"][:12], "gmcpkg.exe", gpath,
+                       requires=[], required=True, default_on=True,
+                       note="cross-compiled from waypointmu/gmcpkg at GMCPKG_REF; runs hidden behind the setup window"))
+    rpath = os.path.join(work, "gmcp-root-1.json")
+    comps.append(entry("trust-root", "trust", "Registry trust root", "1", "gmcp-root-1.json", rpath, requires=[], required=True,
+                       default_on=True, note="the root every signature is checked against (same file as packages/WayPointMU/trust)"))
     for l in libs:
-        fname = "lib-%s-%s.msi" % (l["id"], l["version"])
-        p = os.path.join(msi, fname)
-        if not os.path.isfile(p):
-            die("missing " + p)
-        comps.append(entry(l["id"], "library", l["title"], l["version"], fname, p, requires=l["requires"],
-                           default_on=l["default_on"], required=l["required"], group=l["group"],
-                           description=l["description"],
-                           package={"file": l["file"], "sha256": l["sha256"], "registry_url": l["registry_url"],
-                                    "registry_commit": inputs["registry"]["commit"]}))
+        # the libraries are not files of this setup: gmcpkg fetches them from the registry. The entry says what the
+        # window offers; hashes are of the signed file the build checked, the registry may serve a newer release.
+        comps.append({"id": l["id"], "kind": "library", "title": l["title"], "version": l["version"], "requires": l["requires"],
+                      "default_on": l["default_on"], "required": l["required"], "group": l["group"], "description": l["description"],
+                      "embedded": False, "installed_by": "gmcpkg from " + inputs["registry"]["url"],
+                      "build_checked": {"file": l["file"], "sha256": l["sha256"], "registry_url": l["registry_url"],
+                                        "registry_commit": inputs["registry"]["commit"]}})
     wv = fetch_webview2(work, a.webview2_file)
     s256, s512, size = hashes(wv)
     wvc = {"id": "webview2", "kind": "prerequisite", "title": "Microsoft Edge WebView2 Runtime", "version": "evergreen",
@@ -488,11 +475,11 @@ def cmd_manifest(a):
     comps.append(wvc)
 
     manifest = {
-        "schema": SCHEMA,
+        "schema": 2,
         "installer": {"version": iv, "bundle_version": inputs["bundle_version"]},
         "generated_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "generated_by": "scripts/windows-manifest.py",
-        "base_url": base,
+        "registry": inputs["registry"]["url"],
         "components": comps,
     }
     json.dump(manifest, open(os.path.join(out, "manifest.json"), "w"), indent=2)
@@ -501,16 +488,14 @@ def cmd_manifest(a):
     # ---- WiX includes
     ns = 'xmlns="http://wixtoolset.org/schemas/v4/wxs"'
     hdr = '<?xml version="1.0" encoding="utf-8"?>\n<!-- GENERATED by scripts/windows-manifest.py from manifest.json. Do not edit. -->\n'
-    dep = closure_dependents(libs)
     with open(os.path.join(gen, "manifest-defines.wxi"), "w", encoding="utf-8", newline="\n") as f:
         f.write(hdr + "<Include %s>\n" % ns)
-        for k, v in (("InstallerVersion", iv), ("BundleVersion", inputs["bundle_version"]), ("ClientVersion", cv),
-                     ("ManifestBaseUrl", base)):
+        for k, v in (("InstallerVersion", iv), ("BundleVersion", inputs["bundle_version"]), ("ClientVersion", cv)):
             f.write('  <?define %s="%s"?>\n' % (k, xml_attr(v)))
         f.write("</Include>\n")
     with open(os.path.join(gen, "manifest-vars.wxi"), "w", encoding="utf-8", newline="\n") as f:
         f.write(hdr + '<Include %s xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal">\n' % ns)
-        f.write("  <!-- one switch per optional library; set on the Options page or on the command line (OPT_waypoint_chat=1): bal:Overridable is what lets the command line set them -->\n")
+        f.write("  <!-- one switch per optional library (OPT_waypoint_chat=1 on the command line); the setup window reads them: bal:Overridable lets the command line set them -->\n")
         for l in libs:
             if not l["required"]:
                 f.write('  <Variable Name="OPT_%s" Type="numeric" Value="%d" bal:Overridable="yes" />\n' % (ident(l["id"]), 1 if l["default_on"] else 0))
@@ -518,25 +503,12 @@ def cmd_manifest(a):
     with open(os.path.join(gen, "manifest-chain.wxi"), "w", encoding="utf-8", newline="\n") as f:
         f.write(hdr + "<Include %s>\n" % ns)
         f.write('  <!-- prerequisite: only if the runtime is missing (WebView2Present is searched in Bundle.wxs) -->\n')
-        cz = "yes" if embed else "no"
-        du = lambda u: "" if embed else ' DownloadUrl="%s"' % xml_attr(u)
-        # the stub is always embedded (Compressed="yes", no DownloadUrl): a hash of Microsoft's moving download could not stay valid
         f.write('  <ExePackage Id="WebView2Runtime" SourceFile="%s" Compressed="yes" Cache="remove"\n'
                 '              Permanent="yes" Vital="yes" DetectCondition="WebView2Present" InstallArguments="/silent /install" />\n'
                 % xml_attr(wv))
-        # Burn computes each payload's SHA-512 from SourceFile at build time (a Hash attribute cannot be given with it);
-        # the file is the one the manifest hashed, and `check` re-verifies that after the build.
-        c = comps[0]
-        f.write('  <MsiPackage Id="Client" SourceFile="%s"%s Compressed="%s" Vital="yes" Visible="no">\n'
-                '    <MsiProperty Name="INSTALLFOLDER" Value="[InstallFolder]" />\n  </MsiPackage>\n'
-                % (xml_attr(cpath), du(c["url"]), cz))
-        for l, c in zip(libs, comps[1:-1]):
-            cond = ""
-            if not l["required"]:
-                cond = ' InstallCondition="%s"' % " OR ".join("OPT_" + ident(i) for i in sorted(dep[l["id"]])
-                                                                 if not next(x for x in libs if x["id"] == i)["required"])
-            f.write('  <MsiPackage Id="Lib_%s" SourceFile="%s"%s Compressed="%s" Vital="yes" Visible="no"%s />\n'
-                    % (ident(l["id"]), xml_attr(os.path.join(msi, c["file"])), du(c["url"]), cz, cond))
+        # the client travels inside the setup; the libraries are fetched by gmcpkg (the window does that before and after this chain)
+        f.write('  <MsiPackage Id="Client" SourceFile="%s" Compressed="yes" Vital="yes" Visible="no">\n'
+                '    <MsiProperty Name="INSTALLFOLDER" Value="[InstallFolder]" />\n  </MsiPackage>\n' % xml_attr(cpath))
         f.write("</Include>\n")
     print("wrote", os.path.join(out, "manifest.json"), "and the WiX includes in", gen)
 
@@ -558,7 +530,7 @@ def cmd_check_online(a):
     m = json.load(open(a.manifest))
     bad = 0
     for c in m["components"]:
-        if c.get("embedded") or "url" not in c:
+        if "url" not in c:
             continue
         try:
             got = fetch_bytes(c["url"])
@@ -573,7 +545,7 @@ def cmd_check_online(a):
             print("ok %s" % c["url"])
     if bad:
         die("%d download source(s) are missing or wrong" % bad)
-    print("online sources ok: %s" % m["base_url"])
+    print("online sources ok")
 
 
 def cmd_check(a):
@@ -583,8 +555,10 @@ def cmd_check(a):
     d = os.path.abspath(a.dir)
     bad = 0
     for c in m["components"]:
-        p = os.path.join(d, c["file"])
+        p = os.path.join(d, c.get("file", ""))
         if not os.path.isfile(p):
+            p = os.path.join(d, "msi", c.get("file", ""))
+        if "file" not in c or not os.path.isfile(p) or "sha256" not in c:
             continue
         s256, s512, size = hashes(p)
         if (s256, s512, size) != (c["sha256"], c["sha512"], c["size"]):
@@ -615,10 +589,7 @@ def main():
     m = sp.add_parser("manifest")
     m.add_argument("--work", required=True)
     m.add_argument("--out", required=True)
-    m.add_argument("--base-url", required=True, help="where the MSIs will be published (the release download URL)")
     m.add_argument("--webview2-file", help="use this file as the WebView2 bootstrapper instead of downloading it")
-    m.add_argument("--embed", action="store_true", help="offline variant: write gen-offline with every package embedded")
-    m.add_argument("--variant", help="QA online variant: write gen-<name> with download URLs under --base-url (scratch manifest)")
     m.set_defaults(fn=cmd_manifest)
     c = sp.add_parser("check")
     c.add_argument("--manifest", required=True)

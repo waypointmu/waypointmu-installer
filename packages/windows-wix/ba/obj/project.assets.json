@@ -1,0 +1,165 @@
+{
+  "version": 3,
+  "targets": {
+    ".NETFramework,Version=v4.6.2": {
+      "Microsoft.NETFramework.ReferenceAssemblies/1.0.3": {
+        "type": "package",
+        "dependencies": {
+          "Microsoft.NETFramework.ReferenceAssemblies.net462": "1.0.3"
+        }
+      },
+      "WixToolset.BootstrapperApplicationApi/5.0.2": {
+        "type": "package",
+        "compile": {
+          "lib/net462/WixToolset.BootstrapperApplicationApi.dll": {
+            "related": ".xml"
+          }
+        },
+        "runtime": {
+          "lib/net462/WixToolset.BootstrapperApplicationApi.dll": {
+            "related": ".xml"
+          }
+        },
+        "build": {
+          "build/WixToolset.BootstrapperApplicationApi.props": {}
+        },
+        "runtimeTargets": {
+          "runtimes/win-arm64/native/mbanative.dll": {
+            "assetType": "native",
+            "rid": "win-arm64"
+          },
+          "runtimes/win-x64/native/mbanative.dll": {
+            "assetType": "native",
+            "rid": "win-x64"
+          },
+          "runtimes/win-x86/native/mbanative.dll": {
+            "assetType": "native",
+            "rid": "win-x86"
+          }
+        }
+      }
+    }
+  },
+  "libraries": {
+    "Microsoft.NETFramework.ReferenceAssemblies/1.0.3": {
+      "sha512": "vUc9Npcs14QsyOD01tnv/m8sQUnGTGOw1BCmKcv77LBJY7OxhJ+zJF7UD/sCL3lYNFuqmQEVlkfS4Quif6FyYg==",
+      "type": "package",
+      "path": "microsoft.netframework.referenceassemblies/1.0.3",
+      "files": [
+        ".nupkg.metadata",
+        ".signature.p7s",
+        "microsoft.netframework.referenceassemblies.1.0.3.nupkg.sha512",
+        "microsoft.netframework.referenceassemblies.nuspec"
+      ]
+    },
+    "WixToolset.BootstrapperApplicationApi/5.0.2": {
+      "sha512": "frVyP8xhlk2N1aDsTSuFJzra8tdOkeWjgs8UbwbA7dHVkm9ID0w/GUhl9vHPTCg9k4DTzmF2XT3AgX+SsjuXMQ==",
+      "type": "package",
+      "path": "wixtoolset.bootstrapperapplicationapi/5.0.2",
+      "files": [
+        ".nupkg.metadata",
+        ".signature.p7s",
+        "build/WixToolset.BootstrapperApplicationApi.props",
+        "build/native/include/BootstrapperApplication.h",
+        "build/native/include/BootstrapperApplicationBase.h",
+        "build/native/include/BootstrapperApplicationTypes.h",
+        "build/native/include/BootstrapperEngineTypes.h",
+        "build/native/include/IBootstrapperApplication.h",
+        "build/native/include/IBootstrapperEngine.h",
+        "build/native/include/balcondition.h",
+        "build/native/include/balinfo.h",
+        "build/native/include/balretry.h",
+        "build/native/include/balutil.h",
+        "build/native/v14/ARM64/balutil.lib",
+        "build/native/v14/x64/balutil.lib",
+        "build/native/v14/x86/balutil.lib",
+        "lib/native/_._",
+        "lib/net462/WixToolset.BootstrapperApplicationApi.dll",
+        "lib/net462/WixToolset.BootstrapperApplicationApi.xml",
+        "lib/netstandard2.0/WixToolset.BootstrapperApplicationApi.dll",
+        "lib/netstandard2.0/WixToolset.BootstrapperApplicationApi.xml",
+        "runtimes/win-arm64/native/mbanative.dll",
+        "runtimes/win-x64/native/mbanative.dll",
+        "runtimes/win-x86/native/mbanative.dll",
+        "wix.png",
+        "wixtoolset.bootstrapperapplicationapi.5.0.2.nupkg.sha512",
+        "wixtoolset.bootstrapperapplicationapi.nuspec"
+      ]
+    }
+  },
+  "projectFileDependencyGroups": {
+    ".NETFramework,Version=v4.6.2": [
+      "Microsoft.NETFramework.ReferenceAssemblies >= 1.0.3",
+      "WixToolset.BootstrapperApplicationApi >= 5.0.2"
+    ]
+  },
+  "packageFolders": {
+    "/Users/rock/.nuget/packages/": {}
+  },
+  "project": {
+    "version": "1.0.0",
+    "restore": {
+      "projectUniqueName": "/Users/rock/mush/worktrees/windows-gmcpkg/packages/windows-wix/ba/WpmuBA.csproj",
+      "projectName": "WpmuBA",
+      "projectPath": "/Users/rock/mush/worktrees/windows-gmcpkg/packages/windows-wix/ba/WpmuBA.csproj",
+      "packagesPath": "/Users/rock/.nuget/packages/",
+      "outputPath": "/Users/rock/mush/worktrees/windows-gmcpkg/packages/windows-wix/ba/obj/",
+      "projectStyle": "PackageReference",
+      "configFilePaths": [
+        "/Users/rock/.nuget/NuGet/NuGet.Config"
+      ],
+      "originalTargetFrameworks": [
+        "net462"
+      ],
+      "sources": {
+        "/opt/homebrew/Cellar/dotnet/9.0.7/libexec/library-packs": {},
+        "/private/tmp/claude-501/s/704924770326/scratchpad/feed": {}
+      },
+      "frameworks": {
+        "net462": {
+          "targetAlias": "net462",
+          "projectReferences": {}
+        }
+      },
+      "warningProperties": {
+        "warnAsError": [
+          "NU1605"
+        ]
+      },
+      "restoreAuditProperties": {
+        "enableAudit": "true",
+        "auditLevel": "low",
+        "auditMode": "direct"
+      },
+      "SdkAnalysisLevel": "9.0.100"
+    },
+    "frameworks": {
+      "net462": {
+        "targetAlias": "net462",
+        "dependencies": {
+          "Microsoft.NETFramework.ReferenceAssemblies": {
+            "suppressParent": "All",
+            "target": "Package",
+            "version": "[1.0.3, )"
+          },
+          "WixToolset.BootstrapperApplicationApi": {
+            "target": "Package",
+            "version": "[5.0.2, )"
+          }
+        },
+        "runtimeIdentifierGraphPath": "/opt/homebrew/Cellar/dotnet/9.0.7/libexec/sdk/9.0.108/RuntimeIdentifierGraph.json"
+      }
+    }
+  },
+  "logs": [
+    {
+      "code": "NU1101",
+      "level": "Error",
+      "message": "Unable to find package Microsoft.NETFramework.ReferenceAssemblies.net462. No packages exist with this id in source(s): /opt/homebrew/Cellar/dotnet/9.0.7/libexec/library-packs, /private/tmp/claude-501/s/704924770326/scratchpad/feed",
+      "libraryId": "Microsoft.NETFramework.ReferenceAssemblies.net462",
+      "targetGraphs": [
+        ".NETFramework,Version=v4.6.2"
+      ]
+    }
+  ]
+}

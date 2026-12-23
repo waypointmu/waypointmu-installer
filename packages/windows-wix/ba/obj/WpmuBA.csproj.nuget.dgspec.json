@@ -1,0 +1,63 @@
+{
+  "format": 1,
+  "restore": {
+    "/Users/rock/mush/worktrees/windows-gmcpkg/packages/windows-wix/ba/WpmuBA.csproj": {}
+  },
+  "projects": {
+    "/Users/rock/mush/worktrees/windows-gmcpkg/packages/windows-wix/ba/WpmuBA.csproj": {
+      "version": "1.0.0",
+      "restore": {
+        "projectUniqueName": "/Users/rock/mush/worktrees/windows-gmcpkg/packages/windows-wix/ba/WpmuBA.csproj",
+        "projectName": "WpmuBA",
+        "projectPath": "/Users/rock/mush/worktrees/windows-gmcpkg/packages/windows-wix/ba/WpmuBA.csproj",
+        "packagesPath": "/Users/rock/.nuget/packages/",
+        "outputPath": "/Users/rock/mush/worktrees/windows-gmcpkg/packages/windows-wix/ba/obj/",
+        "projectStyle": "PackageReference",
+        "configFilePaths": [
+          "/Users/rock/.nuget/NuGet/NuGet.Config"
+        ],
+        "originalTargetFrameworks": [
+          "net462"
+        ],
+        "sources": {
+          "/opt/homebrew/Cellar/dotnet/9.0.7/libexec/library-packs": {},
+          "/private/tmp/claude-501/s/704924770326/scratchpad/feed": {}
+        },
+        "frameworks": {
+          "net462": {
+            "targetAlias": "net462",
+            "projectReferences": {}
+          }
+        },
+        "warningProperties": {
+          "warnAsError": [
+            "NU1605"
+          ]
+        },
+        "restoreAuditProperties": {
+          "enableAudit": "true",
+          "auditLevel": "low",
+          "auditMode": "direct"
+        },
+        "SdkAnalysisLevel": "9.0.100"
+      },
+      "frameworks": {
+        "net462": {
+          "targetAlias": "net462",
+          "dependencies": {
+            "Microsoft.NETFramework.ReferenceAssemblies": {
+              "suppressParent": "All",
+              "target": "Package",
+              "version": "[1.0.3, )"
+            },
+            "WixToolset.BootstrapperApplicationApi": {
+              "target": "Package",
+              "version": "[5.0.2, )"
+            }
+          },
+          "runtimeIdentifierGraphPath": "/opt/homebrew/Cellar/dotnet/9.0.7/libexec/sdk/9.0.108/RuntimeIdentifierGraph.json"
+        }
+      }
+    }
+  }
+}

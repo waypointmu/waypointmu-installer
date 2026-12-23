@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  WayPointMU Setup: the Burn bundle. A SMALL bootstrapper: branding, the theme and the baked manifest. The client MSI and
-  each library MSI are DOWNLOADED at install time from the URLs in manifest.json and verified against the hashes baked in
-  here; Burn refuses a payload whose hash differs. Nothing in this file names a version, URL or hash: they come from the
-  generated includes (scripts/windows-manifest.py), so the bundle and the manifest that ships beside it cannot disagree.
+  WayPointMU Setup: the Burn bundle. Everything is inside one file: the managed bootstrapper application (the setup window,
+  packages/windows-wix/ba), gmcpkg.exe (the Windows build of the package tool the Linux installer also uses) with the registry
+  trust root, the client MSI and the WebView2 stub. The libraries are NOT carried and are not MSIs: the setup window runs gmcpkg
+  (hidden) to read the library list from the central signed registry and to fetch the chosen ones, exactly as the Linux installer
+  does, then Burn installs the client. See docs/windows/REQUIREMENTS.md.
 
     wix build Bundle.wxs -arch x64 -ext WixToolset.BootstrapperApplications.wixext -ext WixToolset.Util.wixext
-        -i <work>/gen -d GenDir=<work>/gen -d IconFile=<icon.ico> -o WayPointMU-Setup-<version>.exe
-  (scripts/build-windows-wix.sh does it, after building the MSIs and the manifest.)
+        -i <work>/gen -d GenDir=<work>/gen -d BaDir=<ba output> -d WorkDir=<work> -d IconFile=<icon.ico> -o WayPointMU-Setup-<version>.exe
+  (scripts/build-windows-wix.sh does it, after building the BA, the MSI and the manifest.)
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal"
@@ -15,22 +16,28 @@
   <?include manifest-defines.wxi?>
   <?ifndef GenDir?><?error GenDir is not defined (use scripts/build-windows-wix.sh)?><?endif?>
   <?ifndef IconFile?><?error IconFile is not defined?><?endif?>
+  <?ifndef BaDir?><?error BaDir is not defined?><?endif?>
+  <?ifndef WorkDir?><?error WorkDir is not defined?><?endif?>
 
   <!-- UpgradeCode of the bundle: stable for ever, recorded in docs/windows/REQUIREMENTS.md. A newer bundle with this
        code upgrades an older one. (The client MSI has its own, different UpgradeCode, in Client.wxs.) -->
   <Bundle Name="WayPointMU" Version="$(BundleVersion)" Manufacturer="itsnotyoutoday"
           UpgradeCode="A4DFB9F7-5CF8-46A9-BCEC-8FE854D2F45D"
           AboutUrl="https://github.com/waypointmu/waypointmu-installer"
-          IconSourceFile="$(IconFile)" Compressed="no" DisableModify="no">
+          IconSourceFile="$(IconFile)" DisableModify="no">
 
-    <BootstrapperApplication>
-      <bal:WixStandardBootstrapperApplication Theme="rtfLicense"
-          ThemeFile="$(GenDir)/thm.xml" LocalizationFile="$(GenDir)/thm.wxl" LicenseFile="$(GenDir)/license.rtf"
-          ShowVersion="yes" SuppressRepair="no" />
-      <!-- the theme's images must travel with the bootstrapper application, or the theme fails to load at start
-           (log: "Failed to load image from file ...\.ba\side.png", exit 0x80070057, no window) -->
-      <Payload Name="side.png" SourceFile="$(GenDir)/side.png" />
-      <Payload Name="rule.png" SourceFile="$(GenDir)/rule.png" />
+    <!-- WiX 5 managed bootstrapper application: an EXE Burn starts; it draws every page (library list from the registry,
+         per-library progress) and keeps what WixStdBA gave: licence, options, repair/uninstall, silent mode. -->
+    <BootstrapperApplication SourceFile="$(BaDir)/WpmuBA.exe">
+      <bal:WixManagedBootstrapperApplicationHost />
+      <Payload SourceFile="$(BaDir)/WixToolset.BootstrapperApplicationApi.dll" />
+      <Payload SourceFile="$(BaDir)/mbanative.dll" />
+      <Payload SourceFile="$(WorkDir)/gmcpkg.exe" Name="gmcpkg.exe" />
+      <Payload SourceFile="$(WorkDir)/gmcp-root-1.json" Name="gmcp-root-1.json" />
+      <Payload SourceFile="$(GenDir)/libs.json" Name="libs.json" />
+      <Payload SourceFile="$(GenDir)/license.rtf" Name="license.rtf" />
+      <Payload SourceFile="$(GenDir)/side.png" Name="side.png" />
+      <Payload SourceFile="$(GenDir)/rule.png" Name="rule.png" />
     </BootstrapperApplication>
 
     <bal:Condition Message="WayPointMU needs 64-bit Windows 10 or later." Condition="VersionNT64 AND VersionNT &gt;= v10.0" />
@@ -54,6 +61,13 @@
                  After="SearchWebView2User" />
 
     <?include manifest-vars.wxi?>
+
+    <!-- command-line switches the setup window reads (see docs/windows/REQUIREMENTS.md):
+         LIBS=0 installs the client only; LIBS_SOURCE=<url> reads the libraries from another registry location (a mirror or a
+         test host); LIBS_FAILTEST=1 makes the library step fail after fetching, to prove the rollback -->
+    <Variable Name="LIBS" Type="string" Value="1" bal:Overridable="yes" />
+    <Variable Name="LIBS_SOURCE" Type="string" Value="" bal:Overridable="yes" />
+    <Variable Name="LIBS_FAILTEST" Type="string" Value="0" bal:Overridable="yes" />
 
     <Chain>
       <?include manifest-chain.wxi?>
