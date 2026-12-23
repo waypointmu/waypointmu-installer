@@ -31,7 +31,7 @@ from the same pins; see [Windows installer](#windows-installer-not-yet-run). `Wa
   - [Building](#building)
   - [Taking newer parts, and releasing](#taking-newer-parts-and-releasing)
   - [Where the other things are made](#where-the-other-things-are-made)
-- [Windows installer (not yet run)](#windows-installer-not-yet-run)
+- [Windows installer (not yet run on Windows)](#windows-installer-not-yet-run-on-windows)
 - [License](#license)
 
 ---
@@ -340,18 +340,19 @@ artifact. Every part is public, so no secrets are needed.
 * The installer framework is [lsinst](https://github.com/waypointmu/lsinst); a framework problem (the wizard, `PATH`
   handling, the install record) is fixed there and picked up by changing `LSINST_TAG`.
 
-## Windows installer (not yet run)
+## Windows installer (not yet run on Windows)
 
 `WayPointMU-Setup-<INSTALLER_VERSION>.exe`, an NSIS setup (`packages/windows/WayPointMU.nsi`, built by
-`scripts/build-windows.sh`, run by `.github/workflows/windows.yml`). **Nothing here has been run end to end**: the
-script compiles with `makensis` against stand-in files, and that is all that has been checked.
+`scripts/build-windows.sh`, run by `.github/workflows/windows.yml`). It has been built end to end on a Mac
+(`makensis`, `7z`, the real client release and the signed registry), and the setup's contents and checksum were checked.
+It has **not been installed or run on Windows** yet: that is the test that remains.
 
 **Inputs** (all from `versions.env`, which is the single source for both installers): the client's Windows program from
 the release `CLIENT_TAG` of waypointmu-client (checked against that release's `SHA256SUMS`); the libraries named in
 `SEED_LIBS` from a `waypointmu-packages` checkout, each verified with `gmcpkg` (built from `GMCPKG_REF`) against the
 trust root, which must equal `packages/WayPointMU/trust/gmcp-root-1.json`; and `INSTALLER_VERSION` for the version shown
 in Add/Remove Programs. The script prefers a release asset `WaypointMU-<version>-windows-amd64.exe`; the client's CI
-does not publish one yet, so it falls back to unpacking `waypointmu-client.exe` from the release's
+does not publish one yet, so it falls back to unpacking `WaypointMU.exe` (installed as `waypointmu-client.exe`) from the release's
 `WaypointMU-<version>-windows-amd64-setup.exe` with `7z`.
 
 **What it installs** (per machine, so it asks for administrator rights): `waypointmu-client.exe` and `uninstall.exe` in

@@ -2,7 +2,7 @@
 # program (a release of waypointmu/waypointmu-client at CLIENT_TAG), the signed libraries in SEED_LIBS, all from
 # versions.env. See "Windows installer" in the README.
 #
-# NEVER RUN YET. Written and checked for syntax only; the first run is the first test. It runs by hand only (no push,
+# Built once by hand on a Mac (makensis, 7z) and its contents checked; the setup has not run on Windows yet. It runs by hand only (no push,
 # tag or pull_request trigger, so tagging this repository does not start it). The setup is kept as a workflow
 # artifact; it is attached to a release only if you give release_tag.
 name: windows

@@ -66,14 +66,14 @@ if printf '%s\n' "$have" | grep -qx -- "$bare"; then
   fetch waypointmu/waypointmu-client "$CLIENT_TAG" "$bare"
   cp "$work/dl/waypointmu-client-$CLIENT_TAG/$bare" "$exe"
 elif printf '%s\n' "$have" | grep -qx -- "$setup"; then
-  # the client's CI publishes only its own setup (made by Wails); the program is inside it as waypointmu-client.exe
+  # the client's CI publishes only its own setup (made by Wails); the program is inside it as WaypointMU.exe
   echo "no bare $bare in the release; taking the program out of $setup"
-  command -v 7z >/dev/null || die "7z is needed to unpack $setup (apt-get install p7zip-full)"
+  command -v 7z >/dev/null || die "7z is needed to unpack $setup (apt-get install p7zip-full; brew install p7zip)"
   fetch waypointmu/waypointmu-client "$CLIENT_TAG" "$setup"
   mkdir -p "$work/unpack"
-  7z x -y -o"$work/unpack" "$work/dl/waypointmu-client-$CLIENT_TAG/$setup" waypointmu-client.exe >/dev/null ||
+  7z x -y -o"$work/unpack" "$work/dl/waypointmu-client-$CLIENT_TAG/$setup" WaypointMU.exe >/dev/null ||
     die "could not unpack $setup"
-  cp "$work/unpack/waypointmu-client.exe" "$exe"
+  cp "$work/unpack/WaypointMU.exe" "$exe"
 else
   die "release $CLIENT_TAG of waypointmu-client has neither $bare nor $setup. It has: $(printf '%s' "$have" | tr '\n' ' ')"
 fi

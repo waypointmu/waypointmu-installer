@@ -16,9 +16,18 @@ Unicode true
 ManifestDPIAware true
 RequestExecutionLevel admin
 
-!ifndef OUT_FILE | CLIENT_EXE | LIBS_DIR | APP_VERSION | APP_VERSION_NUM | CLIENT_VERSION | ICON_FILE
-  !error "WayPointMU.nsi needs OUT_FILE, CLIENT_EXE, LIBS_DIR, APP_VERSION, APP_VERSION_NUM, CLIENT_VERSION and ICON_FILE (use scripts/build-windows.sh)"
-!endif
+!macro NeedDefine name
+  !ifndef ${name}
+    !error "WayPointMU.nsi needs ${name} (use scripts/build-windows.sh)"
+  !endif
+!macroend
+!insertmacro NeedDefine OUT_FILE
+!insertmacro NeedDefine CLIENT_EXE
+!insertmacro NeedDefine LIBS_DIR
+!insertmacro NeedDefine APP_VERSION
+!insertmacro NeedDefine APP_VERSION_NUM
+!insertmacro NeedDefine CLIENT_VERSION
+!insertmacro NeedDefine ICON_FILE
 
 !define COMPANY   "itsnotyoutoday"
 !define PRODUCT   "WaypointMU"
