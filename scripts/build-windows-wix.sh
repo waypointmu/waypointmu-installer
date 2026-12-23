@@ -10,7 +10,7 @@
 #                Default: the GitHub release of this repository for the installer's tag (v<INSTALLER_VERSION>).
 #   GMCPKG_SRC   a gmcpkg checkout at GMCPKG_REF   (default ../gmcpkg)
 #   PACKAGES_DIR a waypointmu-packages checkout     (default ../waypointmu-packages)
-#   WIX          the wix executable                 (default: wix)
+#   WIX_EXE      the wix executable                 (default: wix; not WIX, which the Windows runners set to the WiX 3 folder)
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 cd "$here"
@@ -32,7 +32,7 @@ WIX=${WIX:-wix}
 die() { echo "build-windows-wix: $*" >&2; exit 1; }
 sum() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
 command -v python3 >/dev/null || die "python3 is needed"
-"$WIX" --version || die "wix is needed (dotnet tool install -g wix --version 5.0.2)"
+"$WIX" --version >/dev/null 2>&1 || die "wix is needed (dotnet tool install -g wix --version 5.0.2)"
 py="python3 $here/scripts/windows-manifest.py"
 wx=packages/windows-wix
 exts="-ext WixToolset.Util.wixext"
