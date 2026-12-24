@@ -119,9 +119,9 @@ Written by `scripts/windows-manifest.py manifest` from `versions.env` (CLIENT_TA
 
 ```
 { "schema": 1,
-  "installer": { "version": "0.4.5-beta.6", "bundle_version": "0.4.5.3" },
+  "installer": { "version": "0.4.5-beta.8", "bundle_version": "0.4.5.3" },
   "generated_at": "...Z", "generated_by": "scripts/windows-manifest.py",
-  "base_url": "https://github.com/waypointmu/waypointmu-installer/releases/download/v0.4.5-beta.6",
+  "base_url": "https://github.com/waypointmu/waypointmu-installer/releases/download/v0.4.5-beta.8",
   "components": [
     { "id": "client", "kind": "client|library|prerequisite", "title": "...", "version": "...",
       "url": "<base_url>/<file>", "file": "...", "size": 1234,
