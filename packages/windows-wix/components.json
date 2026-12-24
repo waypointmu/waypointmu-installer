@@ -1,5 +1,5 @@
 {
-  "_comment": "How each seed library is offered in the installer. Names are the library names in versions.env SEED_LIBS (no version). A library not listed here is offered as optional, default off. Versions, hashes and URLs are never written here: scripts/windows-manifest.py takes them from versions.env, the registry and the built files.",
+  "_comment": "How each seed library is offered in the installer. Names are the library names in versions.env SEED_LIBS (no version). Every library here is a waypointmu/* package and is ticked by default (the person can untick the optional ones); a library not listed here is optional and default off. Versions, hashes and URLs are never written here: scripts/windows-manifest.py takes them from versions.env, the registry and the built files.",
   "libraries": {
     "tf-lib":                 { "group": "Standard", "required": true },
     "cairn-tf":               { "group": "Standard", "required": true },
@@ -7,12 +7,12 @@
     "object-editor-client":   { "group": "Core",     "default_on": true },
     "layout-core":            { "group": "Core",     "default_on": true },
     "waypoint-art-kit":       { "group": "Core",     "default_on": true },
-    "waypoint-chat":          { "group": "Widgets" },
-    "waypoint-quickbar":      { "group": "Widgets" },
-    "waypoint-vitals":        { "group": "Widgets" },
-    "waypoint-mapper":        { "group": "Widgets" },
-    "waypoint-favlayouts":    { "group": "Widgets" },
-    "waypoint-contrib":       { "group": "Widgets" },
-    "waypoint-room":          { "group": "Widgets" }
+    "waypoint-chat":          { "group": "Widgets", "default_on": true },
+    "waypoint-quickbar":      { "group": "Widgets", "default_on": true },
+    "waypoint-vitals":        { "group": "Widgets", "default_on": true },
+    "waypoint-mapper":        { "group": "Widgets", "default_on": true },
+    "waypoint-favlayouts":    { "group": "Widgets", "default_on": true },
+    "waypoint-contrib":       { "group": "Widgets", "default_on": true },
+    "waypoint-room":          { "group": "Widgets", "default_on": true }
   }
 }

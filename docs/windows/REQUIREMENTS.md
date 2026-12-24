@@ -30,7 +30,7 @@ Why not "latest" alone: the installed set must be reproducible for support, and 
 
 ## 4. Components and dependencies
 
-Selection tree (Visual-Studio style):
+Selection tree (Visual-Studio style). Since 0.4.5-beta.6 every waypointmu/* package the installer lists is ticked by default, at the registry's latest version at install time (a window run and a silent run alike); the person unticks what they do not want, required ones stay locked, and a package outside waypointmu/* would not be pre-ticked:
 
 | Node | Kind | Notes |
 |---|---|---|
@@ -39,7 +39,7 @@ Selection tree (Visual-Studio style):
 | Help | default on | |
 | Object Editor | default on | client only |
 | Widgets: Layout Core, Art Kit | default on | dependencies of the widgets below |
-| Chat, Quickbar, Vitals, Mapper, Layouts, Contrib, Room | optional | each lists its requirements |
+| Chat, Quickbar, Vitals, Mapper, Layouts, Contrib, Room | default on (since 0.4.5-beta.6; can be unticked) | each lists its requirements |
 
 Rules:
 - Selecting a node selects its requirements; a required node cannot be cleared while a selected node needs it.
@@ -119,9 +119,9 @@ Written by `scripts/windows-manifest.py manifest` from `versions.env` (CLIENT_TA
 
 ```
 { "schema": 1,
-  "installer": { "version": "0.4.5-beta.3", "bundle_version": "0.4.5.3" },
+  "installer": { "version": "0.4.5-beta.6", "bundle_version": "0.4.5.3" },
   "generated_at": "...Z", "generated_by": "scripts/windows-manifest.py",
-  "base_url": "https://github.com/waypointmu/waypointmu-installer/releases/download/v0.4.5-beta.3",
+  "base_url": "https://github.com/waypointmu/waypointmu-installer/releases/download/v0.4.5-beta.6",
   "components": [
     { "id": "client", "kind": "client|library|prerequisite", "title": "...", "version": "...",
       "url": "<base_url>/<file>", "file": "...", "size": 1234,
@@ -219,7 +219,7 @@ installed alone, the options page and the summary say so, and the person adds th
 online. (Chosen over carrying 13 copies as a fallback: it keeps the release small, and it keeps one source of truth.) If the
 registry answers and a fetch then fails, setup fails and rolls back instead of installing half of what was asked for.
 
-**Command line.** `InstallFolder=PATH`, `OPT_<library>=1|0` (library name with `-` as `_`: `OPT_waypoint_chat=1`), `LIBS=0` (client only),
+**Command line.** Everything from WaypointMU (latest versions) is installed unless left out: `OPT_<library>=0` leaves one out, `LIBS=0` leaves them all out. `InstallFolder=PATH`, `OPT_<library>=1|0` (library name with `-` as `_`: `OPT_waypoint_chat=1`), `LIBS=0` (client only),
 `LIBS_SOURCE=<url>` (read the libraries from another registry location: a mirror, or a test host), `LIBS_FAILTEST=1` (fail after fetching,
 to prove the rollback), plus Burn's `/quiet /passive /norestart /log FILE /install /repair /uninstall`.
 

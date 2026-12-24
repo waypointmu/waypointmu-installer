@@ -159,7 +159,7 @@ namespace WpmuBA
             optList.BeginUpdate(); optList.Items.Clear(); optList.Groups.Clear();
             if (!app.LibsEnabled) optStatus.Text = "Libraries are turned off for this run (LIBS=0).";
             else if (!app.RegistryOk) optStatus.Text = "The library registry cannot be reached (" + app.RegistryError + "). WayPointMU will be installed without libraries; add them from the Package Manager when you are online.";
-            else optStatus.Text = "Read from " + app.RegistryUrl + ". Standard libraries are always installed. A library you tick also installs what it needs.";
+            else optStatus.Text = "Read from " + app.RegistryUrl + ". Everything from WaypointMU, latest versions, is selected; untick what you do not want. Standard libraries are always installed. A library you tick also installs what it needs.";
             if (app.LibsEnabled && app.RegistryOk)
             {
                 var sel = new HashSet<string>(app.Selected().Select(x => x.Id));
@@ -309,7 +309,7 @@ namespace WpmuBA
         internal void DetectFinished()
         {
             if (current != "Loading") { UpdateInstallEnabled(); return; }
-            if (app.Action == LaunchAction.Help) { MessageBox.Show(this, "Setup options: /install /repair /uninstall, /passive /quiet /norestart /log FILE, InstallFolder=PATH, OPT_<library>=1|0 (OPT_waypoint_chat=1), LIBS=0 (no libraries).", "WayPointMU Setup"); app.Cancel(); Close(); return; }
+            if (app.Action == LaunchAction.Help) { MessageBox.Show(this, "Setup options: /install /repair /uninstall, /passive /quiet /norestart /log FILE, InstallFolder=PATH, OPT_<library>=1|0 (OPT_waypoint_chat=0 leaves one out; everything is installed by default), LIBS=0 (no libraries).", "WayPointMU Setup"); app.Cancel(); Close(); return; }
             if (app.Action == LaunchAction.Uninstall || app.Action == LaunchAction.UnsafeUninstall || app.Action == LaunchAction.Repair) { loadingLabel.Text = "Starting..."; return; }
             if (app.ClientPresent) { Show("Modify"); return; }
             Show("Install"); UpdateInstallEnabled(); UpdateRegText();

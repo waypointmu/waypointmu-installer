@@ -256,7 +256,7 @@ def cmd_fetch(a):
             "description": mp.get("description", ""), "sha256": sha256_of(src),
             "requires_spec": reqs, "group": m.get("group", "Other"),
             "required": bool(m.get("required", False)),
-            "default_on": bool(m.get("default_on", False)) or bool(m.get("required", False)),
+            "default_on": bool(m.get("default_on", True)) or bool(m.get("required", False)),  # every waypointmu/* library is ticked by default
             "upgrade_code": str(uuid.uuid5(UPGRADE_NS, "waypointmu-library:" + name)).upper(),
             "registry_url": "https://raw.githubusercontent.com/%s/%s/packages/%s.mudcpk" % (REGISTRY_REPO, commit, nv),
             "root_requires": reqs,

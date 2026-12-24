@@ -382,7 +382,7 @@ uninstaller and the WebView2 step on real Windows; shortcuts and the registry en
 `WayPointMU-Setup-<ver>.exe`, holding the client MSI, a setup window of its own (a managed bootstrapper application), the Windows
 build of **gmcpkg** and the registry trust root. As on Linux, the libraries are not packaged: while setup runs, gmcpkg (hidden behind
 the setup window) reads the central signed registry, the window lists what it holds with the dependencies, and the chosen libraries
-are fetched, signature-checked and handed to the client (`%APPDATA%\WaypointMU\libs`). Command line: `OPT_<library>=1`, `LIBS=0`,
+are fetched, signature-checked and handed to the client (`%APPDATA%\WaypointMU\libs`). Every waypointmu/* library is selected by default: `OPT_<library>=0` leaves one out, `LIBS=0` leaves all out,
 `LIBS_SOURCE=<url>`. Design and why: `docs/windows/REQUIREMENTS.md` section 13 (`scripts/build-windows-wix.sh`,
 `.github/workflows/windows-wix.yml`).
 
