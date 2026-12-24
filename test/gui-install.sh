@@ -21,8 +21,10 @@ idx="$HOME/.wpmu/packages.json"
 grep -q '"waypointmu/object-editor-client"' "$idx" || { cat "$HOME/install.log"; fail "the object editor is not in $idx"; }
 [ -f "$HOME/.wpmu/pkgs/object-editor-client/1.2.1/mudpackage.json" ] || fail "the object editor's files and manifest are not in pkgs/"
 # the desktop client's widget libraries are carried too (versions.env SEED_LIBS)
-for w in waypoint-chat/0.2.15 waypoint-room/0.1.9 waypoint-quickbar/0.1.6 layout-core/0.1.5 waypoint-art-kit/0.1.0; do
-  [ -f "$HOME/.wpmu/pkgs/$w/mudpackage.json" ] || fail "the widget library $w is not in pkgs/"
+# (offline: the carried copies; with a connection the newest of each is installed instead, so only the names are checked)
+for w in waypoint-chat waypoint-room waypoint-quickbar layout-core waypoint-art-kit waypoint-vitals waypoint-mapper waypoint-favlayouts waypoint-contrib; do
+  [ -d "$HOME/.wpmu/pkgs/$w" ] || fail "the widget library $w is not in pkgs/ (every waypointmu library is selected by default)"
+  grep -q "\"waypointmu/$w\"" "$idx" || fail "$w is not in $idx"
 done
 "$HOME/.local/bin/wpmu" --libs | grep -q "^tf-lib .*: $HOME/.wpmu/pkgs/tf-lib" || fail "wpmu does not find its library"
 "$HOME/.local/bin/wpmu" --libs | grep -q object-editor && fail "the desktop client's package shows up as one of wpmu's libraries"
@@ -45,3 +47,18 @@ HOME=$(mktemp -d); export HOME
 "$setup" --yes --front console --offline --no-add-path --exclude lib-object-editor >"$HOME/install.log" 2>&1 || { cat "$HOME/install.log"; fail "install without the editor"; }
 ! grep -q object-editor-client "$HOME/.wpmu/packages.json" || fail "the object editor was installed though it was excluded"
 echo "OK: --exclude lib-object-editor"
+
+# a library another selected one needs cannot be left out: layout-core and the art kit come back for the widgets
+HOME=$(mktemp -d); export HOME
+"$setup" --yes --front console --offline --no-add-path --exclude lib-layout-core --exclude lib-waypoint-art-kit >"$HOME/install.log" 2>&1 || { cat "$HOME/install.log"; fail "install excluding needed libraries"; }
+for w in layout-core waypoint-art-kit waypoint-chat; do
+  [ -d "$HOME/.wpmu/pkgs/$w" ] || fail "$w missing: it is needed by the widgets, so --exclude must not remove it"
+done
+echo "OK: a needed library is pulled in whatever is excluded"
+
+# leaving out one widget leaves only that one out
+HOME=$(mktemp -d); export HOME
+"$setup" --yes --front console --offline --no-add-path --exclude lib-waypoint-vitals >"$HOME/install.log" 2>&1 || { cat "$HOME/install.log"; fail "install without vitals"; }
+[ ! -d "$HOME/.wpmu/pkgs/waypoint-vitals" ] || fail "vitals installed though excluded"
+[ -d "$HOME/.wpmu/pkgs/waypoint-chat" ] || fail "excluding one widget removed another"
+echo "OK: --exclude lib-waypoint-vitals"

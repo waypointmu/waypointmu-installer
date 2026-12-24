@@ -284,7 +284,20 @@ local LIBS = {
     desc = "The room window: description, exits and who is here." },
 }
 
-local STAGED = {}   -- absolute paths of the library files to install, in order
+local EXTRA_NAMES = {}   -- libraries found in the repository (not in LIBS), so uninstall can name them
+local STAGED = {}   -- absolute paths of the library files to install, in order, each once
+local function add_staged(path)
+  for _, p in ipairs(STAGED) do if p == path then return end end
+  STAGED[#STAGED + 1] = path
+end
+
+-- built into the clients, never installed from the repository
+local BUILT_IN = { ["waypointmu/cairn-js"] = true, ["waypointmu/cairn-lua"] = true }
+
+-- offered by the repository but replaced by a package that is installed instead: not selected, with the reason
+local SUPERSEDED = {
+  ["waypointmu/object-editor"] = "replaced by the Object Editor (object-editor-client), which does the same for the desktop client",
+}
 
 -- gmcpkg is told the same host rules the clients use, so what it offers is what they accept.
 local function gmcpkg_args(ctx, data, lib)
@@ -305,20 +318,44 @@ end
 
 local function data_dir(ctx) return ctx.paths.cache .. "/installer-gmcpkg" end
 
--- Newest release of a library: downloaded and verified by gmcpkg, then staged.
+-- Newest release of a library: downloaded and verified by gmcpkg, then staged. gmcpkg resolves what the library needs
+-- (requires, provides, conflicts, the host's abi, platform and languages) and lists every package it brought; all of
+-- them are staged, the dependencies before the library, except what the clients have built in (BUILT_IN).
+-- An abi_mismatch here (the gmcpkg in this installer predates the host-abi profile: see README, "Latest and the
+-- offline copies") makes the caller use the copy in this installer.
 local function fetch_library(ctx, lib)
   local g, data = ctx:tool("gmcpkg"), data_dir(ctx)
   local base = gmcpkg_args(ctx, data, lib)
   g:run(spec(base, { "source", "add", "main", REPO, "-trust", "-json" }, { allow_failure = true, timeout = "60s" }))
   local res = g:json(spec(base, { "install", "waypointmu/" .. lib.name, "-no-activate", "-json" }, { timeout = "180s" }))
-  local item = res.result and res.result[1]
-  if not item then error("the repository returned nothing for " .. lib.name) end
-  STAGED[#STAGED + 1] = data .. "/" .. item.dir .. "/package"
-  return item.version
+  local items = res.result
+  if not items or not items[1] then error("the repository returned nothing for " .. lib.name) end
+  local want, version, ordered = "waypointmu/" .. lib.name, nil, {}
+  for _, item in ipairs(items) do
+    if item.id == want then version = item.version end
+  end
+  for _, item in ipairs(items) do
+    if item.id ~= want then ordered[#ordered + 1] = item end
+  end
+  for _, item in ipairs(items) do
+    if item.id == want then ordered[#ordered + 1] = item end
+  end
+  local staged = {}
+  for _, item in ipairs(ordered) do
+    if not BUILT_IN[item.id] then
+      local path = data .. "/" .. item.dir .. "/package"
+      staged[#staged + 1] = path
+      if item.id ~= want then
+        ctx:log("info", "  " .. item.id .. " " .. item.version .. " is needed by " .. lib.title .. " (installed with it)")
+      end
+    end
+  end
+  for _, path in ipairs(staged) do add_staged(path) end
+  return version or items[1].version
 end
 
 local function seed_library(ctx, lib)
-  STAGED[#STAGED + 1] = ctx:path("payload/libs/" .. lib.seed)
+  add_staged(ctx:path("payload/libs/" .. lib.seed))
   return lib.version
 end
 
@@ -326,10 +363,18 @@ local function install_library(ctx, lib)
   if ctx.options.update_libs and not ctx.offline then
     local ok, result = pcall(fetch_library, ctx, lib)
     if ok then
-      ctx:log("info", lib.title .. " " .. result .. " (downloaded)")
+      ctx:log("info", lib.title .. " " .. result .. " (latest, downloaded)")
+      return
+    end
+    if not lib.seed then
+      -- found in the repository, with no copy in this installer: it cannot make the install fail
+      ctx:log("warn", lib.title .. " skipped: it could not be installed (" .. tostring(result) .. ")")
       return
     end
     ctx:log("warn", lib.title .. ": using the copy in this installer (" .. tostring(result) .. ")")
+  elseif not lib.seed then
+    ctx:log("info", lib.title .. " skipped: no copy in this installer and no connection to the repository")
+    return
   end
   ctx:log("info", lib.title .. " " .. seed_library(ctx, lib) .. " (from this installer)")
 end
@@ -357,6 +402,19 @@ installer.on("post_install", function(ctx)
       local undo = { wpmu, "--uninstall-libs" }
       if ctx.scope == "global" then undo[#undo + 1] = "--system" end
       for _, lib in ipairs(LIBS) do undo[#undo + 1] = lib.name end
+      for _, name in ipairs(EXTRA_NAMES) do undo[#undo + 1] = name end
+      -- and whatever else the index already names (a library an earlier, online install added, which this run did
+      -- not offer), so uninstalling leaves none behind
+      local index = ctx.scope == "global" and "/usr/local/share/waypointmu/packages.json" or (ctx.paths.data .. "/packages.json")
+      local r = ctx:run{ argv = { "sh", "-c", 'grep -o \'"waypointmu/[A-Za-z0-9._-]*"\' "$1" 2>/dev/null | tr -d \'"\' | sed "s|^waypointmu/||" | sort -u; exit 0', "x", index },
+        allow_failure = true }
+      for name in r.stdout:gmatch("[^\n]+") do undo[#undo + 1] = name end
+      -- and whatever else the index already names (a library an earlier, online install added, which this run did
+      -- not offer), so uninstalling leaves none behind
+      local index = ctx.scope == "global" and "/usr/local/share/waypointmu/packages.json" or (ctx.paths.data .. "/packages.json")
+      local r = ctx:run{ argv = { "sh", "-c", 'grep -o \'"waypointmu/[A-Za-z0-9._-]*"\' "$1" 2>/dev/null | tr -d \'"\' | sed "s|^waypointmu/||" | sort -u; exit 0', "x", index },
+        allow_failure = true }
+      for name in r.stdout:gmatch("[^\n]+") do undo[#undo + 1] = name end
       ctx:at_uninstall{ argv = undo, timeout = "60s" }
     end
     return
@@ -368,29 +426,60 @@ installer.on("post_install", function(ctx)
   end
 end)
 
--- built into the clients, never installed from the repository
-local BUILT_IN = { ["waypointmu/cairn-js"] = true, ["waypointmu/cairn-lua"] = true }
-
--- Other libraries the repository offers, when it can be reached quickly.
-local function discover(ctx, known)
-  local extra = {}
-  if ctx.offline or not ctx.options.update_libs then return extra end
+-- What the repository offers, asked once per program with that program's own rules (platform, languages, contained
+-- code, abi: gmcpkg lists only what fits, so a package missing from a list is not for that program).
+local function search(ctx, platform)
   local ok, res = pcall(function()
-    local g, data = ctx:tool("gmcpkg"), data_dir(ctx)
-    local base = gmcpkg_args(ctx, data)
+    local g = ctx:tool("gmcpkg")
+    -- (ctx.paths does not exist yet while the components are being listed: a folder of its own for the lookup)
+    local data = ctx:run{ argv = { "sh", "-c", 'echo "${XDG_CACHE_HOME:-$HOME/.cache}/wpmu-setup-lookup"' } }.stdout:gsub("%s+$", "")
+    local base = gmcpkg_args(ctx, data, { platform = platform })
     g:run(spec(base, { "source", "add", "main", REPO, "-trust", "-json" }, { allow_failure = true, timeout = "10s" }))
     return g:json(spec(base, { "search", "-json" }, { timeout = "10s" }))
   end)
-  if not ok or not res.result then return extra end
-  for _, item in ipairs(res.result.items or {}) do
-    if not known[item.id] and not BUILT_IN[item.id] then
-      extra[#extra + 1] = {
-        name = item.id:gsub("^waypointmu/", ""), title = item.title, desc = item.description,
-        version = item.latest,
-      }
+  if not ok or not res.result then return nil end
+  local out = {}
+  for _, item in ipairs(res.result.items or {}) do out[item.id] = item end
+  return out
+end
+
+-- Everything the repository offers that this script does not already list: found packages are selected like the
+-- others, for the program(s) they apply to, and the person can untick the optional ones.
+local function discover(ctx, known)
+  local extra, latest = {}, {}
+  if ctx.offline or not ctx.options.update_libs then return extra, latest end
+  local tui, gui = search(ctx, "waypointmu-engine"), search(ctx, "waypointmu-client")
+  if not tui and not gui then return extra, latest end
+  tui, gui = tui or {}, gui or {}
+  for _, set in ipairs({ tui, gui }) do
+    for id, item in pairs(set) do latest[id] = item.latest end
+  end
+  local ids = {}
+  for id in pairs(tui) do ids[id] = true end
+  for id in pairs(gui) do ids[id] = true end
+  local sorted = {}
+  for id in pairs(ids) do sorted[#sorted + 1] = id end
+  table.sort(sorted)
+  for _, id in ipairs(sorted) do
+    local item = tui[id] or gui[id]
+    local name = id:gsub("^waypointmu/", "")
+    if known[id] then
+      -- already offered
+    elseif BUILT_IN[id] then
+      ctx:log("info", id .. " not offered: built into the clients")
+    elseif SUPERSEDED[id] then
+      ctx:log("info", id .. " not selected: " .. SUPERSEDED[id])
+    elseif tui[id] and gui[id] then
+      extra[#extra + 1] = { name = name, title = item.title, desc = item.description, version = item.latest, default = true }
+    elseif gui[id] then
+      extra[#extra + 1] = { name = name, title = item.title, desc = item.description, version = item.latest, default = true,
+        gui = true, platform = "waypointmu-client", depends = { "gui" } }
+    else
+      extra[#extra + 1] = { name = name, title = item.title, desc = item.description, version = item.latest, default = true,
+        platform = "waypointmu-engine", depends = { "tui" } }
     end
   end
-  return extra
+  return extra, latest
 end
 
 local function component_for(lib)
@@ -405,11 +494,26 @@ end
 
 installer.components_from(function(ctx)
   local out, known = {}, {}
+  for _, lib in ipairs(LIBS) do known["waypointmu/" .. lib.name] = true end
+  local extras, latest = discover(ctx, known)
   for _, lib in ipairs(LIBS) do
-    known["waypointmu/" .. lib.name] = true
-    out[#out + 1] = component_for(lib)
+    local shown = {}
+    for k, v in pairs(lib) do shown[k] = v end
+    -- with a connection the wizard shows the newest version the repository has; the copy here is the fallback
+    local newest = latest["waypointmu/" .. lib.name]
+    if newest and newest ~= lib.version then
+      shown.version = newest
+      shown.desc = lib.desc .. " (newest " .. newest .. "; this installer carries " .. lib.version .. ")"
+    end
+    local comp = component_for(lib)
+    comp.source = { provider = "none", version = shown.version }
+    comp.description = shown.desc
+    out[#out + 1] = comp
   end
-  for _, lib in ipairs(discover(ctx, known)) do
+  for _, lib in ipairs(extras) do
+    EXTRA_NAMES[#EXTRA_NAMES + 1] = lib.name
+    ctx:log("info", lib.name .. " " .. tostring(lib.version) .. " selected: offered by the repository, for " ..
+      (lib.gui and "the desktop client" or (lib.platform and "wpmu" or "both clients")))
     out[#out + 1] = component_for(lib)
   end
   return out
