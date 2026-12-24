@@ -403,6 +403,18 @@ installer.on("post_install", function(ctx)
       if ctx.scope == "global" then undo[#undo + 1] = "--system" end
       for _, lib in ipairs(LIBS) do undo[#undo + 1] = lib.name end
       for _, name in ipairs(EXTRA_NAMES) do undo[#undo + 1] = name end
+      -- and whatever else the index already names (a library an earlier, online install added, which this run did
+      -- not offer), so uninstalling leaves none behind
+      local index = ctx.scope == "global" and "/usr/local/share/waypointmu/packages.json" or (ctx.paths.data .. "/packages.json")
+      local r = ctx:run{ argv = { "sh", "-c", 'grep -o \'"waypointmu/[A-Za-z0-9._-]*"\' "$1" 2>/dev/null | tr -d \'"\' | sed "s|^waypointmu/||" | sort -u; exit 0', "x", index },
+        allow_failure = true }
+      for name in r.stdout:gmatch("[^\n]+") do undo[#undo + 1] = name end
+      -- and whatever else the index already names (a library an earlier, online install added, which this run did
+      -- not offer), so uninstalling leaves none behind
+      local index = ctx.scope == "global" and "/usr/local/share/waypointmu/packages.json" or (ctx.paths.data .. "/packages.json")
+      local r = ctx:run{ argv = { "sh", "-c", 'grep -o \'"waypointmu/[A-Za-z0-9._-]*"\' "$1" 2>/dev/null | tr -d \'"\' | sed "s|^waypointmu/||" | sort -u; exit 0', "x", index },
+        allow_failure = true }
+      for name in r.stdout:gmatch("[^\n]+") do undo[#undo + 1] = name end
       ctx:at_uninstall{ argv = undo, timeout = "60s" }
     end
     return
@@ -425,7 +437,7 @@ local function search(ctx, platform)
     g:run(spec(base, { "source", "add", "main", REPO, "-trust", "-json" }, { allow_failure = true, timeout = "10s" }))
     return g:json(spec(base, { "search", "-json" }, { timeout = "10s" }))
   end)
-  if not ok or not res.result then pcall(function() ctx:run{ argv = { "sh", "-c", "echo \"$1\" >> /tmp/disc.log", "x", "search " .. platform .. " failed: " .. tostring(res) }, allow_failure = true } end) return nil end
+  if not ok or not res.result then return nil end
   local out = {}
   for _, item in ipairs(res.result.items or {}) do out[item.id] = item end
   return out
@@ -435,9 +447,7 @@ end
 -- others, for the program(s) they apply to, and the person can untick the optional ones.
 local function discover(ctx, known)
   local extra, latest = {}, {}
-  local function dbg(m) pcall(function() ctx:run{ argv = { "sh", "-c", "echo \"$1\" >> /tmp/disc.log", "x", m }, allow_failure = true } end) end
-  dbg("discover offline=" .. tostring(ctx.offline) .. " options=" .. tostring(ctx.options) .. " upd=" .. tostring(ctx.options and ctx.options.update_libs))
-  if ctx.offline or not (ctx.options and ctx.options.update_libs) then return extra, latest end
+  if ctx.offline or not ctx.options.update_libs then return extra, latest end
   local tui, gui = search(ctx, "waypointmu-engine"), search(ctx, "waypointmu-client")
   if not tui and not gui then return extra, latest end
   tui, gui = tui or {}, gui or {}

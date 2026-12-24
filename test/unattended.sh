@@ -55,11 +55,13 @@ done
 # available everywhere: when the registry cannot be reached the copies are used and the test still passes.)
 "$setup" --yes --scope "$scope" --front console --no-add-path >/tmp/online.log 2>&1 || { cat /tmp/online.log; fail "online install"; }
 for f in tf-lib cairn-tf help; do [ -d "$pk/$f" ] || fail "$f missing after an online install"; done
-sed 's/^/online: /' /tmp/online.log; "$setup" --dry-run --json --scope "$scope" --front console --no-add-path 2>&1 | grep "\"component\"" | sed "s/^/dry: /"; sed 's/^/disc: /' /tmp/disc.log 2>/dev/null; tail -40 "$HOME/.cache/lsinst/org.waypointmu.log" 2>/dev/null | sed 's/^/lsinst-log: /' || true
-if grep -q "mudlet-lua" /tmp/online.log; then
-  grep -q "mudlet-lua .*selected" /tmp/online.log || { cat /tmp/online.log; fail "the registry's mudlet-lua was seen but no selection decision was logged"; }
-  grep -q "mudlet-lua" "$index" || grep -q "mudlet-lua skipped" /tmp/online.log || fail "mudlet-lua was selected but neither installed nor skipped with a reason"
-  ! grep -q "waypointmu/object-editor\"" "$index" || fail "the replaced world-scoped object editor was installed"
+if grep -q "(latest, downloaded)" /tmp/online.log; then
+  # the registry was reached: the library it has beyond the carried ones is selected for both clients and installed
+  grep -q "mudlet-lua .* selected" /tmp/online.log || { cat /tmp/online.log; fail "mudlet-lua (in the registry, not carried) was not selected by default"; }
+  grep -q '"waypointmu/mudlet-lua"' "$index" || { cat /tmp/online.log; fail "mudlet-lua was selected but is not installed"; }
+  grep -q "not selected: replaced by the Object Editor" /tmp/online.log || fail "the replaced world-scoped object editor was not reported as skipped"
+  ! grep -q '"waypointmu/object-editor"' "$index" || fail "the replaced world-scoped object editor was installed"
+  ! grep -q '"waypointmu/cairn-js"' "$index" || fail "a library the clients have built in was installed from the registry"
 fi
 
 # a second run replaces the first without error
