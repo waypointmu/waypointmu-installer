@@ -85,8 +85,40 @@ sudo ./WayPointMU-Setup --yes --scope global              # everyone, under /usr
 ./WayPointMU-Setup --help                                 # every option
 ```
 
-Components: `gui` (desktop client), `tui` (terminal client), and the libraries `lib-tf-lib`, `lib-cairn-tf`, `lib-help`
-and `lib-object-editor`. Whatever a component needs comes with it.
+Everything is ticked by default (`--yes`, the text wizard and the graphical wizard alike); a library marked
+"required" cannot be unticked, and what a ticked item needs is ticked with it and shown as "needed by ..." (unticking
+something another ticked item needs is refused). To leave something out, `--exclude <id>` (the one flag; there are no
+`--without` / `--no-<id>` flags), or untick it in a wizard. `--component <id>` instead installs only what you name and
+what it needs.
+
+| Component id | What | For | Default | Needs |
+|---|---|---|---|---|
+| `tui` | wpmu, the terminal client | | on | the core libraries |
+| `gui` | the desktop client (needs a display) | | on | the core libraries |
+| `lib-tf-lib`, `lib-cairn-tf` | the TinyFugue library, WayPointMU's TF boot layer | both | required | |
+| `lib-help` | help topics | both | on | |
+| `lib-object-editor` | the Object Editor | desktop client only | on | `gui` |
+| `lib-layout-core`, `lib-waypoint-art-kit` | what the widgets are built on | desktop client only | on | `gui` |
+| `lib-waypoint-chat`, `-quickbar`, `-vitals`, `-mapper`, `-contrib`, `-room`, `-favlayouts` | the desktop client's widgets | desktop client only | on | `gui`, `lib-layout-core`, `lib-waypoint-art-kit` |
+| `lib-<name>` for any other package the repository offers (today `lib-mudlet-lua`) | found online | the program(s) the package's targets name | on | `gui` or `tui` when it is for one program only |
+
+A package the repository lists for neither program on this machine, or one replaced by another
+(`waypointmu/object-editor`, replaced by the Object Editor), is not offered, and the log says why. The libraries the clients
+have built in (`cairn-js`, `cairn-lua`) are never installed from the repository.
+
+### Latest and the offline copies
+
+With a connection (and `update_libs` on, the default) the wizard shows the newest version the signed registry has
+and installing fetches it with gmcpkg, which resolves what each package needs, and every package it brings is installed,
+dependencies first. If that fails for a library this installer carries a copy of, the copy is used (the log says so);
+with `--offline` or `--opt update_libs=false` the copies are used and nothing else is offered. A package found online
+with no copy here that cannot be installed is skipped with a warning, never failing the install.
+
+Known limit: the gmcpkg in this installer predates the host-abi profile, so the registry refuses the widget libraries
+that need cairn (`abi_mismatch`: "cairn-js is built for cairn 18, which this host does not have") and the installer falls back
+to the carried copies for them (which are the newest today). They are the newest version only while the copies are
+refreshed with each release. A gmcpkg with the host-abi branch fixes it (bump `GMCPKG_REF`); nothing else here changes.
+Every decision (selected, pulled in because, skipped because) is in the install log, `~/.cache/lsinst/org.waypointmu.log`.
 
 ### After installing
 

@@ -49,9 +49,7 @@ sudo ./WayPointMU-Setup --yes --scope global               # everyone, under /us
 ./WayPointMU-Setup --dry-run --json                        # show what would happen
 ```
 
-Components: `gui` (desktop client), `tui` (terminal client), and the libraries
-`lib-tf-lib`, `lib-cairn-tf`, `lib-help`, `lib-object-editor`. Anything a
-component needs is installed with it.
+Components and what each is for: see the table in the top README ("Unattended"). Every package of the signed registry is ticked by default, for the program it applies to; `--exclude <id>` leaves one out. Anything a component needs is installed with it.
 
 ### Libraries
 

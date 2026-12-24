@@ -44,6 +44,23 @@ else
   grep -q . "$HOME/.local/lib/wpmu/VERSION" || fail "no VERSION beside wpmu's scripts"
 fi
 
+# the terminal client alone: only what applies to wpmu is selected, nothing of the desktop client's
+for g in waypoint-chat waypoint-vitals layout-core object-editor-client; do
+  [ ! -e "$pk/$g" ] || fail "$g (the desktop client's) was installed with no desktop client"
+done
+! grep -q 'object-editor' "$index" || fail "the object editor is in wpmu's index"
+
+# with a connection: the newest of everything the registry has for wpmu is selected by default, each decision is
+# logged, and a package that cannot be installed is skipped, never failing the install. (The network is not
+# available everywhere: when the registry cannot be reached the copies are used and the test still passes.)
+"$setup" --yes --scope "$scope" --front console --no-add-path >/tmp/online.log 2>&1 || { cat /tmp/online.log; fail "online install"; }
+for f in tf-lib cairn-tf help; do [ -d "$pk/$f" ] || fail "$f missing after an online install"; done
+if grep -q "mudlet-lua" /tmp/online.log; then
+  grep -q "mudlet-lua .*selected" /tmp/online.log || { cat /tmp/online.log; fail "the registry's mudlet-lua was seen but no selection decision was logged"; }
+  grep -q "mudlet-lua" "$index" || grep -q "mudlet-lua skipped" /tmp/online.log || fail "mudlet-lua was selected but neither installed nor skipped with a reason"
+  ! grep -q "waypointmu/object-editor\"" "$index" || fail "the replaced world-scoped object editor was installed"
+fi
+
 # a second run replaces the first without error
 "$setup" --yes --scope "$scope" --front console --offline --no-add-path >/tmp/again.log 2>&1 || { cat /tmp/again.log; fail "second install"; }
 
