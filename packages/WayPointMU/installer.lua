@@ -423,7 +423,7 @@ local function search(ctx, platform)
     g:run(spec(base, { "source", "add", "main", REPO, "-trust", "-json" }, { allow_failure = true, timeout = "10s" }))
     return g:json(spec(base, { "search", "-json" }, { timeout = "10s" }))
   end)
-  if not ok or not res.result then return nil end
+  if not ok or not res.result then pcall(function() ctx:run{ argv = { "sh", "-c", "echo \"$1\" >> /tmp/disc.log", "x", "search " .. platform .. " failed: " .. tostring(res) }, allow_failure = true } end) return nil end
   local out = {}
   for _, item in ipairs(res.result.items or {}) do out[item.id] = item end
   return out
@@ -433,7 +433,9 @@ end
 -- others, for the program(s) they apply to, and the person can untick the optional ones.
 local function discover(ctx, known)
   local extra, latest = {}, {}
-  if ctx.offline or not ctx.options.update_libs then return extra, latest end
+  local function dbg(m) pcall(function() ctx:run{ argv = { "sh", "-c", "echo \"$1\" >> /tmp/disc.log", "x", m }, allow_failure = true } end) end
+  dbg("discover offline=" .. tostring(ctx.offline) .. " options=" .. tostring(ctx.options) .. " upd=" .. tostring(ctx.options and ctx.options.update_libs))
+  if ctx.offline or not (ctx.options and ctx.options.update_libs) then return extra, latest end
   local tui, gui = search(ctx, "waypointmu-engine"), search(ctx, "waypointmu-client")
   if not tui and not gui then return extra, latest end
   tui, gui = tui or {}, gui or {}
