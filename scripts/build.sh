@@ -110,6 +110,9 @@ if [ -d "$pkg/payload/client/libs" ]; then
   done
 fi
 rm -rf "$pkg/payload/client/libs" "$pkg/payload/client/install.sh"
+# guard: the installer must pack current libraries (staged set and the client's embedded cairn = the registry's latest)
+python3 scripts/check-libs.py --packages "$PACKAGES_DIR" --client-binary "$pkg/payload/client/WaypointMU" \
+  --seed-libs "$SEED_LIBS" --lua packages/WayPointMU/installer.lua || die "library drift (see above)"
 
 echo "== gmcpkg $GMCPKG_REF"
 [ "$(git -C "$GMCPKG_SRC" rev-parse HEAD)" = "$GMCPKG_REF" ] || die "$GMCPKG_SRC is not at $GMCPKG_REF"
