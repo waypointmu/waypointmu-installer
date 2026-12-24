@@ -13,7 +13,7 @@ namespace WpmuBA
     /// <summary>One library as the build knew it (libs.json); Latest is what the registry answered at run time.</summary>
     internal sealed class Lib
     {
-        public string Id, Title, Description, Version, Group, File, Latest;
+        public string Id, Title, Description, Version, Group, File, Latest, Skip;
         public string[] Requires = new string[0];
         public bool Required, DefaultOn;
         public string Name { get { return Id; } }
@@ -129,9 +129,9 @@ namespace WpmuBA
         }
 
         /// <summary>Adds the central registry as a trusted source of the staging folder and asks it what it holds (gmcpkg search -json).</summary>
-        public Dictionary<string, string> Search(out string error)
+        public Dictionary<string, string> Search(out string error, out Dictionary<string, string> skip)
         {
-            error = null;
+            error = null; skip = new Dictionary<string, string>();
             var add = Run(new[] { "source", "add", "main", Registry, "-trust", "-json" }, 60);
             if (!add.Ok) { error = add.ErrorMessage; return null; }
             var s = Run(new[] { "search", "-json" }, 60);
@@ -143,7 +143,24 @@ namespace WpmuBA
             foreach (Dictionary<string, object> it in items)
             {
                 var id = it["id"] as string; var v = it.ContainsKey("latest") ? it["latest"] as string : null;
-                if (id != null && id.StartsWith("waypointmu/") && v != null) latest[id.Substring(11)] = v;
+                if (id != null && id.StartsWith("waypointmu/") && v != null)
+                {
+                    latest[id.Substring(11)] = v;
+                    // gmcpkg's own verdict for this host (platform, languages, sandbox, versions): fits=false, or targets that do not name the desktop client
+                    object fits;
+                    if (it.TryGetValue("fits", out fits) && fits is bool && !(bool)fits) skip[id.Substring(11)] = "the registry says it does not fit this program (platform, language or version)";
+                    else
+                    {
+                        object tg; bool any = false, client = false;
+                        if (it.TryGetValue("targets", out tg) && tg is System.Collections.IEnumerable)
+                            foreach (object t in (System.Collections.IEnumerable)tg)
+                            {
+                                var td = t as Dictionary<string, object>; any = true;
+                                if (td != null && td.ContainsKey("platform") && (td["platform"] as string) == "waypointmu-client") client = true;
+                            }
+                        if (any && !client) skip[id.Substring(11)] = "not for this program (it targets other programs only)";
+                    }
+                }
             }
             return latest;
         }

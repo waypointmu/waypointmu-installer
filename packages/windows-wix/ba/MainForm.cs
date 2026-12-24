@@ -172,6 +172,7 @@ namespace WpmuBA
                     foreach (var l in members)
                     {
                         var it = new ListViewItem(l.Title + " " + l.Latest, grp) { Tag = l, Checked = sel.Contains(l.Id) };
+                        if (app.IsBlocked(l)) it.ForeColor = System.Drawing.SystemColors.GrayText;
                         it.SubItems.Add(NeedsText(l, sel));
                         optList.Items.Add(it);
                     }
@@ -184,6 +185,7 @@ namespace WpmuBA
         {
             var byId = app.Libs.ToDictionary(x => x.Id);
             if (l.Required) return "";
+            var blocked = app.BlockedReason(l, 0); if (blocked != null) return "not installed: " + blocked;
             var by = app.Libs.Where(x => !x.Required && app.UserSelection.Contains(x.Id) && x.Id != l.Id && app.Closure(new[] { x.Id }).Any(y => y.Id == l.Id)).ToList();
             if (!app.UserSelection.Contains(l.Id) && by.Count > 0) return "needed by " + string.Join(", ", by.Select(x => x.Title));
             return l.Requires.Length == 0 ? "" : "needs " + string.Join(", ", l.Requires.Select(r => byId.ContainsKey(r) ? byId[r].Title : r));
@@ -194,6 +196,7 @@ namespace WpmuBA
             var l = optList.Items[e.Index].Tag as Lib;
             if (l == null) return;
             if (l.Required) { e.NewValue = CheckState.Checked; optStatus.Text = l.Title + " is always installed."; return; }
+            if (app.IsBlocked(l)) { e.NewValue = CheckState.Unchecked; optStatus.Text = l.Title + " cannot be installed here: " + app.BlockedReason(l, 0) + "."; return; }
             if (e.NewValue == CheckState.Checked) app.UserSelection.Add(l.Id);
             else
             {
