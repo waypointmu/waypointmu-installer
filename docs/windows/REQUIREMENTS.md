@@ -1,5 +1,7 @@
 # WayPointMU Windows installer: requirements
 
+> **Read section 13 first.** Sections 4, 5, 10 and 11 describe the first design, one MSI per library chained by Burn with WixStdBA. That design was replaced on 2026-12-23: the libraries come through gmcpkg, and the setup window is a managed bootstrapper application. Where they differ, section 13 is right.
+
 Status: draft for review; sections 1 to 9 are the agreed design, section 10 records what the first WiX implementation decided and what is deferred. Nothing here is published. Builds run on a Windows CI runner; live tests run on a Windows VM. The NSIS build (`packages/windows/WayPointMU.nsi`, `scripts/build-windows.sh`) stays on the branch for reference.
 
 ## 1. Goals
@@ -167,7 +169,7 @@ Fixed because of the runs:
 - **Upgrade over the NSIS/Wails install**: that install's uninstall key has an empty `InstallLocation` and `DisplayVersion` 0.4.3, so it was never found. Now found by its `UninstallString` or `uninstall.exe` in the default folder and uninstalled silently by the client MSI (`LEGACYEXE`); result: one Add/Remove entry, no `WaypointMU.exe`, no old key, `%APPDATA%\WaypointMU` kept. A legacy install in a custom folder is uninstalled and the new client goes to the default folder.
 - **`OPT_<library>=1` and `InstallFolder=` on the command line were ignored** (Burn: non-overridable variable). They are `bal:Overridable` now.
 - **WebView2 hash drift**: the stub is embedded at build time instead of downloaded against a pinned hash (section 10.2).
-- **Download sources**: `windows-manifest.py check --online` fetches every manifest URL and compares the bytes; the build also produces `WayPointMU-Setup-QA-<ver>.exe` that downloads from `http://127.0.0.1:8099` (serve the MSIs with `scripts/windows-test-host.ps1`), so the online path can be tested before a release exists. The release workflow runs `check --online` after attaching.
+- **Download sources** (first design, gone): there is nothing to download from the release any more; the setup carries the client and the tool, and the libraries come from the registry.
 - The untested `build-windows-wix.ps1` was removed; the shell script is the one build (it runs on the Windows runner under Git bash).
 
 Results (all silent, exit codes 0 unless stated): clean install (client, required and default libraries, one Add/Remove entry, shortcuts); optional libraries by `OPT_*` (mapper and vitals); online install from the test host (all MSIs fetched, hashes checked by Burn); repair (a deleted library file restored); uninstall (install folder gone, user data kept); reinstall; upgrade over the NSIS install; rollback (a library cannot be written: exit 1603, client, shortcuts and entries rolled back). The setup window renders (themed, licence page, Options/Install/Cancel).
@@ -227,3 +229,23 @@ hides this by falling back to its bundled copies. The setup window falls back to
 registry and letting `gmcpkg verify` check it. When gmcpkg gains flags for the ABI and built-ins the fallback can be deleted.
 
 See `docs/windows/CUSTOM-BA.md` for the application's structure.
+
+
+### 13.1 Proven on the Windows 11 VM (2026-12-23, build of commit e3ffcbe)
+
+Clean silent install (22 s, real public registry, 6 libraries, `gmcpkg verify` of what landed exit 0, client MSI installed); windowed
+install by keyboard only with screenshots of every page; optional library with a dependency pulled in (Waypoint Room pulls
+waypoint-contrib, layout-core, waypoint-art-kit, shown as "needed by"); the client's first start installs every library from
+`libs\` and its Package Manager lists them with the right versions; registry unreachable (hosts-file block): client installed alone with a
+clear message, in the window and silent; forced failure after fetching (`LIBS_FAILTEST=1`): exit 1603, nothing installed; failure at the
+client step (bad install folder) after the libraries were put in `libs\`: Burn rolls the client back and the setup removes the libraries
+and the record again; `OPT_waypoint_chat=1` on the command line; repair; uninstall keeps `%APPDATA%\WaypointMU` user data and removes the
+libraries setup added; reinstall; upgrade over the released NSIS client (one Add/Remove entry afterwards, user data kept, the old
+uninstaller gone). Evidence: `~/mush/qa/vm-windows-gmcpkg-20261223/evidence`.
+
+### 13.2 Not proven
+
+150% display scaling and NVDA were not run (the window is per-monitor DPI aware and every control has an accessible name, but nobody
+has looked at it at 150% or listened to it). A fetch that fails half way through (rather than at the start, or by the forced test) is
+covered by the same code path as the forced failure but was not provoked with a real network cut. The libraries are not carried, so a
+machine without network gets the client only (by design). The gmcpkg `abi_mismatch` fallback (13, "Known limit") is a workaround until gmcpkg learns the client's built-ins.
