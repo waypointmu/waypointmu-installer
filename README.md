@@ -103,7 +103,7 @@ what it needs.
 | `lib-<name>` for any other package the repository offers (today `lib-mudlet-lua`) | found online | the program(s) the package's targets name | on | `gui` or `tui` when it is for one program only |
 
 A package the repository lists for neither program on this machine, or one replaced by another
-(`waypointmu/object-editor`, replaced by the Object Editor), is not offered, and the log says why. The libraries the clients
+(`c/waypointmu/object-editor`, replaced by the Object Editor), is not offered, and the log says why. The libraries the clients
 have built in (`cairn-js`, `cairn-lua`) are never installed from the repository.
 
 ### Latest and the offline copies
@@ -414,7 +414,7 @@ uninstaller and the WebView2 step on real Windows; shortcuts and the registry en
 `WayPointMU-Setup-<ver>.exe`, holding the client MSI, a setup window of its own (a managed bootstrapper application), the Windows
 build of **gmcpkg** and the registry trust root. As on Linux, the libraries are not packaged: while setup runs, gmcpkg (hidden behind
 the setup window) reads the central signed registry, the window lists what it holds with the dependencies, and the chosen libraries
-are fetched, signature-checked and handed to the client (`%APPDATA%\WaypointMU\libs`). Every waypointmu/* library is selected by default: `OPT_<library>=0` leaves one out, `LIBS=0` leaves all out,
+are fetched, signature-checked and handed to the client (`%APPDATA%\WaypointMU\libs`). Every c/waypointmu/* library is selected by default: `OPT_<library>=0` leaves one out, `LIBS=0` leaves all out,
 `LIBS_SOURCE=<url>`. Design and why: `docs/windows/REQUIREMENTS.md` section 13 (`scripts/build-windows-wix.sh`,
 `.github/workflows/windows-wix.yml`).
 

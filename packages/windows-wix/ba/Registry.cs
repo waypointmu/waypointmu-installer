@@ -143,12 +143,12 @@ namespace WpmuBA
             foreach (Dictionary<string, object> it in items)
             {
                 var id = it["id"] as string; var v = it.ContainsKey("latest") ? it["latest"] as string : null;
-                if (id != null && id.StartsWith("waypointmu/") && v != null)
+                if (id != null && id.StartsWith("c/waypointmu/") && v != null)
                 {
-                    latest[id.Substring(11)] = v;
+                    latest[id.Substring(13)] = v;
                     // gmcpkg's own verdict for this host (platform, languages, sandbox, versions): fits=false, or targets that do not name the desktop client
                     object fits;
-                    if (it.TryGetValue("fits", out fits) && fits is bool && !(bool)fits) skip[id.Substring(11)] = "the registry says it does not fit this program (platform, language or version)";
+                    if (it.TryGetValue("fits", out fits) && fits is bool && !(bool)fits) skip[id.Substring(13)] = "the registry says it does not fit this program (platform, language or version)";
                     else
                     {
                         object tg; bool any = false, client = false;
@@ -158,7 +158,7 @@ namespace WpmuBA
                                 var td = t as Dictionary<string, object>; any = true;
                                 if (td != null && td.ContainsKey("platform") && (td["platform"] as string) == "waypointmu-client") client = true;
                             }
-                        if (any && !client) skip[id.Substring(11)] = "not for this program (it targets other programs only)";
+                        if (any && !client) skip[id.Substring(13)] = "not for this program (it targets other programs only)";
                     }
                 }
             }
@@ -168,12 +168,12 @@ namespace WpmuBA
         /// <summary>gmcpkg install, into the staging folder only (-no-activate): returns what it put there, dependencies included.</summary>
         public List<Staged> Install(string name, out GmcpkgResult res)
         {
-            res = Run(new[] { "install", "waypointmu/" + name, "-no-activate", "-json" }, 240);
+            res = Run(new[] { "install", "c/waypointmu/" + name, "-no-activate", "-json" }, 240);
             if (!res.Ok) return null;
             var list = new List<Staged>();
             foreach (Dictionary<string, object> it in (System.Collections.IEnumerable)res.Json["result"])
             {
-                var id = (it["id"] as string ?? "").Replace("waypointmu/", "");
+                var id = (it["id"] as string ?? "").Replace("c/waypointmu/", "");
                 var dir = (it["dir"] as string ?? "").Replace('/', '\\');
                 list.Add(new Staged { Id = id, Version = it["version"] as string, Path = Path.Combine(data, dir, "package"), Source = "gmcpkg" });
             }

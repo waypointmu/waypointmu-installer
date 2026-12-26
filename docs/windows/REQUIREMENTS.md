@@ -30,7 +30,7 @@ Why not "latest" alone: the installed set must be reproducible for support, and 
 
 ## 4. Components and dependencies
 
-Selection tree (Visual-Studio style). Since 0.4.5-beta.6 every waypointmu/* package the installer lists is ticked by default, at the registry's latest version at install time (a window run and a silent run alike); the person unticks what they do not want, required ones stay locked, and a package outside waypointmu/* would not be pre-ticked:
+Selection tree (Visual-Studio style). Since 0.4.5-beta.6 every c/waypointmu/* package the installer lists is ticked by default, at the registry's latest version at install time (a window run and a silent run alike); the person unticks what they do not want, required ones stay locked, and a package outside c/waypointmu/* would not be pre-ticked:
 
 | Node | Kind | Notes |
 |---|---|---|
@@ -200,7 +200,7 @@ same colours as before. It keeps everything the WixStdBA version proved: the lic
    and runs the bundled gmcpkg hidden: `source add main <registry> -trust -json`, then `search -json`. The options page lists the
    libraries that the registry answered for, with the versions it holds now. Standard libraries are locked; ticking a library
    ticks what it needs ("needed by ..." is shown on the dependency); a library another ticked one needs cannot be unticked.
-2. Install: for each chosen library, requirements first, `gmcpkg install waypointmu/<name> -no-activate -json` into a private staging
+2. Install: for each chosen library, requirements first, `gmcpkg install c/waypointmu/<name> -no-activate -json` into a private staging
    folder under `%TEMP%` (the same flags as `installer.lua`: `-root`, `-platform waypointmu-client -lang lua,js,tf -contained lua,js
    -yes -run`). gmcpkg resolves dependencies and checks every signature against the trust root. The progress page shows each
    library, its version and its step, with a real progress bar, and the Burn log gets gmcpkg's lines.

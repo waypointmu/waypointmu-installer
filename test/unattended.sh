@@ -27,7 +27,7 @@ for f in tf-lib-5.0.8 cairn-tf-0.1.6 help-0.3.3; do
 done
 index="$(dirname "$pk")/packages.json"
 [ -f "$index" ] || fail "no packages.json beside $pk"
-grep -q '"waypointmu/tf-lib"' "$index" || fail "tf-lib is not in the index"
+grep -q '"c/waypointmu/tf-lib"' "$index" || fail "tf-lib is not in the index"
 [ ! -e "$bin/waypointmu-client" ] || fail "GUI client installed without a display"
 "$bin/wpmu" --version | head -1
 
@@ -58,10 +58,10 @@ for f in tf-lib cairn-tf help; do [ -d "$pk/$f" ] || fail "$f missing after an o
 if grep -q "(latest, downloaded)" /tmp/online.log; then
   # the registry was reached: the library it has beyond the carried ones is selected for both clients and installed
   grep -q "mudlet-lua .* selected" /tmp/online.log || { cat /tmp/online.log; fail "mudlet-lua (in the registry, not carried) was not selected by default"; }
-  grep -q '"waypointmu/mudlet-lua"' "$index" || { cat /tmp/online.log; fail "mudlet-lua was selected but is not installed"; }
+  grep -q '"c/waypointmu/mudlet-lua"' "$index" || { cat /tmp/online.log; fail "mudlet-lua was selected but is not installed"; }
   grep -q "not selected: replaced by the Object Editor" /tmp/online.log || fail "the replaced world-scoped object editor was not reported as skipped"
-  ! grep -q '"waypointmu/object-editor"' "$index" || fail "the replaced world-scoped object editor was installed"
-  ! grep -q '"waypointmu/cairn-js"' "$index" || fail "a library the clients have built in was installed from the registry"
+  ! grep -q '"c/waypointmu/object-editor"' "$index" || fail "the replaced world-scoped object editor was installed"
+  ! grep -q '"c/waypointmu/cairn-js"' "$index" || fail "a library the clients have built in was installed from the registry"
 fi
 
 # a second run replaces the first without error

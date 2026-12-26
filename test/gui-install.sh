@@ -18,7 +18,7 @@ for l in tf-lib cairn-tf help; do [ -d "$HOME/.wpmu/pkgs/$l" ] || fail "$l missi
 
 # the index says what each package is for; the object editor is the desktop client's, not wpmu's
 idx="$HOME/.wpmu/packages.json"
-grep -q '"waypointmu/object-editor-client"' "$idx" || { cat "$HOME/install.log"; fail "the object editor is not in $idx"; }
+grep -q '"c/waypointmu/object-editor-client"' "$idx" || { cat "$HOME/install.log"; fail "the object editor is not in $idx"; }
 [ -f "$HOME/.wpmu/pkgs/object-editor-client/1.2.1/mudpackage.json" ] || fail "the object editor's files and manifest are not in pkgs/"
 # the desktop client's widget libraries are carried too (versions.env SEED_LIBS)
 # (offline: the carried copies; with a connection the newest of each is installed instead, so only the names are checked)
@@ -34,8 +34,8 @@ G=${GMCPKG:-}
 if [ -n "$G" ]; then
   root=${ROOT:-"$(dirname "$0")/../packages/WayPointMU/trust/gmcp-root-1.json"}
   out=$("$G" adopt -shared "user=$HOME/.wpmu" -data "$HOME/.wpmu/gmcpkg" -root "$root" -platform waypointmu-client -lang lua,js,tf -contained lua,js -platform-version 0.3.1 2>&1) || { echo "$out"; fail "the desktop client could not adopt the shared packages"; }
-  echo "$out" | grep -q "adopted waypointmu/object-editor-client .* from user" || { echo "$out"; fail "the desktop client did not adopt the object editor"; }
-  [ ! -d "$HOME/.wpmu/gmcpkg/store/waypointmu/object-editor-client" ] || fail "the object editor was copied into the account's store"
+  echo "$out" | grep -q "adopted c/waypointmu/object-editor-client .* from user" || { echo "$out"; fail "the desktop client did not adopt the object editor"; }
+  [ ! -d "$HOME/.wpmu/gmcpkg/store/c+waypointmu/object-editor-client" ] || fail "the object editor was copied into the account's store"
   # and the terminal client leaves it alone
   out=$("$G" adopt -shared "user=$HOME/.wpmu" -data "$HOME/.wpmu/gmcpkg" -root "$root" -platform waypointmu-engine -lang lua,js,tf -contained lua,js -platform-version 0.3.1 2>&1) || { echo "$out"; fail "wpmu could not adopt"; }
   echo "$out" | grep -q object-editor && fail "the terminal client adopted the desktop client's package"

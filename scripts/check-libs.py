@@ -5,9 +5,9 @@
 
 Fails (exit 1, one line per problem) when
   - a library the installer stages (SEED_LIBS of versions.env) is not the registry's latest version, or the
-    registry has a waypointmu/* library the installer neither stages nor lists as client built-in;
+    registry has a c/waypointmu/* library the installer neither stages nor lists as client built-in;
   - the cairn Lua / JS copies embedded in the client program (its stdlib source.json) differ from the
-    registry's latest waypointmu/cairn-lua / waypointmu/cairn-js: the installer never installs those from the
+    registry's latest c/waypointmu/cairn-lua / c/waypointmu/cairn-js: the installer never installs those from the
     repository, so a stale client would mean an update prompt on first start;
   - (--lua) the seed = lines of installer.lua differ from SEED_LIBS.
 The registry is the signed waypointmu-packages checkout (index.json, written at publish time)."""
@@ -32,8 +32,8 @@ def main():
     idx = json.load(open(os.path.join(a.packages, "index.json"), encoding="utf-8"))
     latest = {}
     for it in idx["items"]:
-        if it["id"].startswith("waypointmu/"):
-            latest[it["id"].split("/", 1)[1]] = it["latest"]
+        if it["id"].startswith("c/waypointmu/"):
+            latest[it["id"].rsplit("/", 1)[1]] = it["latest"]
     bad = []
     staged = {}
     for nv in seeds.split():

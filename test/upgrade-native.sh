@@ -74,7 +74,7 @@ w=$HOME/.wpmu
 mkdir -p "$w/worlds" "$w/gmcpkg" "$w/widgets" "$w/history"
 echo '{"worlds":[{"name":"Test","host":"mush.example","port":4201}]}' > "$w/worlds/worlds.json"
 echo 'saved_login_hint=player' > "$w/settings.json"
-echo '{"enabled":["waypointmu/waypoint-chat"],"pins":{}}' > "$w/gmcpkg/state.json"
+echo '{"enabled":["c/waypointmu/waypoint-chat"],"pins":{}}' > "$w/gmcpkg/state.json"
 echo '{"chat":{"x":10,"y":20,"w":300,"h":200}}' > "$w/widgets/chat.json"
 echo '/set my_setting=1' > "$HOME/.wpmurc"
 echo 'line one' > "$w/history/Test.log"

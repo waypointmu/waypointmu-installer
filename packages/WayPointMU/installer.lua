@@ -292,11 +292,11 @@ local function add_staged(path)
 end
 
 -- built into the clients, never installed from the repository
-local BUILT_IN = { ["waypointmu/cairn-js"] = true, ["waypointmu/cairn-lua"] = true }
+local BUILT_IN = { ["c/waypointmu/cairn-js"] = true, ["c/waypointmu/cairn-lua"] = true }
 
 -- offered by the repository but replaced by a package that is installed instead: not selected, with the reason
 local SUPERSEDED = {
-  ["waypointmu/object-editor"] = "replaced by the Object Editor (object-editor-client), which does the same for the desktop client",
+  ["c/waypointmu/object-editor"] = "replaced by the Object Editor (object-editor-client), which does the same for the desktop client",
 }
 
 -- gmcpkg is told the same host rules the clients use, so what it offers is what they accept.
@@ -327,10 +327,10 @@ local function fetch_library(ctx, lib)
   local g, data = ctx:tool("gmcpkg"), data_dir(ctx)
   local base = gmcpkg_args(ctx, data, lib)
   g:run(spec(base, { "source", "add", "main", REPO, "-trust", "-json" }, { allow_failure = true, timeout = "60s" }))
-  local res = g:json(spec(base, { "install", "waypointmu/" .. lib.name, "-no-activate", "-json" }, { timeout = "180s" }))
+  local res = g:json(spec(base, { "install", "c/waypointmu/" .. lib.name, "-no-activate", "-json" }, { timeout = "180s" }))
   local items = res.result
   if not items or not items[1] then error("the repository returned nothing for " .. lib.name) end
-  local want, version, ordered = "waypointmu/" .. lib.name, nil, {}
+  local want, version, ordered = "c/waypointmu/" .. lib.name, nil, {}
   for _, item in ipairs(items) do
     if item.id == want then version = item.version end
   end
@@ -406,13 +406,13 @@ installer.on("post_install", function(ctx)
       -- and whatever else the index already names (a library an earlier, online install added, which this run did
       -- not offer), so uninstalling leaves none behind
       local index = ctx.scope == "global" and "/usr/local/share/waypointmu/packages.json" or (ctx.paths.data .. "/packages.json")
-      local r = ctx:run{ argv = { "sh", "-c", 'grep -o \'"waypointmu/[A-Za-z0-9._-]*"\' "$1" 2>/dev/null | tr -d \'"\' | sed "s|^waypointmu/||" | sort -u; exit 0', "x", index },
+      local r = ctx:run{ argv = { "sh", "-c", 'grep -o \'"c/waypointmu/[A-Za-z0-9._-]*"\' "$1" 2>/dev/null | tr -d \'"\' | sed "s|^c/waypointmu/||" | sort -u; exit 0', "x", index },
         allow_failure = true }
       for name in r.stdout:gmatch("[^\n]+") do undo[#undo + 1] = name end
       -- and whatever else the index already names (a library an earlier, online install added, which this run did
       -- not offer), so uninstalling leaves none behind
       local index = ctx.scope == "global" and "/usr/local/share/waypointmu/packages.json" or (ctx.paths.data .. "/packages.json")
-      local r = ctx:run{ argv = { "sh", "-c", 'grep -o \'"waypointmu/[A-Za-z0-9._-]*"\' "$1" 2>/dev/null | tr -d \'"\' | sed "s|^waypointmu/||" | sort -u; exit 0', "x", index },
+      local r = ctx:run{ argv = { "sh", "-c", 'grep -o \'"c/waypointmu/[A-Za-z0-9._-]*"\' "$1" 2>/dev/null | tr -d \'"\' | sed "s|^c/waypointmu/||" | sort -u; exit 0', "x", index },
         allow_failure = true }
       for name in r.stdout:gmatch("[^\n]+") do undo[#undo + 1] = name end
       ctx:at_uninstall{ argv = undo, timeout = "60s" }
@@ -462,7 +462,7 @@ local function discover(ctx, known)
   table.sort(sorted)
   for _, id in ipairs(sorted) do
     local item = tui[id] or gui[id]
-    local name = id:gsub("^waypointmu/", "")
+    local name = id:gsub("^c/waypointmu/", "")
     if known[id] then
       -- already offered
     elseif BUILT_IN[id] then
@@ -494,13 +494,13 @@ end
 
 installer.components_from(function(ctx)
   local out, known = {}, {}
-  for _, lib in ipairs(LIBS) do known["waypointmu/" .. lib.name] = true end
+  for _, lib in ipairs(LIBS) do known["c/waypointmu/" .. lib.name] = true end
   local extras, latest = discover(ctx, known)
   for _, lib in ipairs(LIBS) do
     local shown = {}
     for k, v in pairs(lib) do shown[k] = v end
     -- with a connection the wizard shows the newest version the repository has; the copy here is the fallback
-    local newest = latest["waypointmu/" .. lib.name]
+    local newest = latest["c/waypointmu/" .. lib.name]
     if newest and newest ~= lib.version then
       shown.version = newest
       shown.desc = lib.desc .. " (newest " .. newest .. "; this installer carries " .. lib.version .. ")"
