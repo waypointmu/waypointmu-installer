@@ -106,10 +106,15 @@ if [ -d "$pkg/payload/client/libs" ]; then
   for f in "$pkg"/payload/client/libs/*.mudcpk; do
     [ -f "$f" ] || continue
     b=$(basename "$f" .mudcpk)
-    case " $SEED_LIBS " in *" $b "*) ;; *) die "the client carries $b.mudcpk but SEED_LIBS has no $b (update SEED_LIBS and installer.lua to the client's set)";; esac
+    # by name: the client may carry an older version than the seeds (a library published after the client was built); check-libs.py pins the seeds to the registry's latest
+    n=${b%-*}
+    case " $SEED_LIBS " in *" $n-"*) ;; *) die "the client carries $b.mudcpk but SEED_LIBS has no $n (update SEED_LIBS and installer.lua to the client's set)";; esac
   done
 fi
 rm -rf "$pkg/payload/client/libs" "$pkg/payload/client/install.sh"
+# guard: the installer must pack current libraries (staged set and the client's embedded cairn = the registry's latest)
+python3 scripts/check-libs.py --packages "$PACKAGES_DIR" --client-binary "$pkg/payload/client/WaypointMU" \
+  --seed-libs "$SEED_LIBS" --lua packages/WayPointMU/installer.lua || die "library drift (see above)"
 
 echo "== gmcpkg $GMCPKG_REF"
 [ "$(git -C "$GMCPKG_SRC" rev-parse HEAD)" = "$GMCPKG_REF" ] || die "$GMCPKG_SRC is not at $GMCPKG_REF"

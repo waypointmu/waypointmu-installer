@@ -21,7 +21,7 @@ fi
 "$setup" --yes --scope "$scope" --front console --offline --no-add-path >/tmp/install.log 2>&1 || { cat /tmp/install.log; fail "install"; }
 [ -x "$bin/wpmu" ] || fail "wpmu missing"
 [ -f "$wlib/wpmu/startup.tf" ] || fail "wpmu scripts are not in $wlib"
-for f in tf-lib-5.0.8 cairn-tf-0.1.4 help-0.3.1; do
+for f in tf-lib-5.0.8 cairn-tf-0.1.6 help-0.3.3; do
   [ -d "$pk/${f%-*}/${f##*-}" ] || fail "$f missing in $pk"
   [ -f "$pk/${f%-*}/${f##*-}/mudpackage.json" ] || fail "$f has no manifest in its folder"
 done

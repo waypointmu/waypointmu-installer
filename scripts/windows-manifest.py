@@ -221,6 +221,13 @@ def cmd_fetch(a):
     if os.path.getsize(exe) < 1000000:
         die("%s is too small to be the client" % exe)
     client_exe_sha = sha256_of(exe)
+    # guard: the installer must pack current libraries (staged set = registry latest, client's embedded cairn = registry latest)
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "check-libs.py"), "--packages", os.path.abspath(a.packages),
+                        "--client-binary", exe, "--seed-libs", env["SEED_LIBS"],
+                        "--lua", os.path.join(ROOT, "packages", "WayPointMU", "installer.lua")], capture_output=True, text=True)
+    sys.stdout.write(r.stdout)
+    if r.returncode != 0:
+        die(r.stderr.strip())
 
     # --- libraries: from the signed registry checkout, each verified with gmcpkg against the trust root
     pkgs = os.path.abspath(a.packages)
@@ -256,7 +263,7 @@ def cmd_fetch(a):
             "description": mp.get("description", ""), "sha256": sha256_of(src),
             "requires_spec": reqs, "group": m.get("group", "Other"),
             "required": bool(m.get("required", False)),
-            "default_on": bool(m.get("default_on", False)) or bool(m.get("required", False)),
+            "default_on": bool(m.get("default_on", True)) or bool(m.get("required", False)),  # every waypointmu/* library is ticked by default
             "upgrade_code": str(uuid.uuid5(UPGRADE_NS, "waypointmu-library:" + name)).upper(),
             "registry_url": "https://raw.githubusercontent.com/%s/%s/packages/%s.mudcpk" % (REGISTRY_REPO, commit, nv),
             "root_requires": reqs,

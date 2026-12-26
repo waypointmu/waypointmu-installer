@@ -58,7 +58,7 @@ STUB
 
 OLD=$(git -C "$here" show "$OLD_REF:packages/WayPointMU/installer.lua" > "$scratch/old.lua" && echo "$scratch/old.lua") || fail "no installer.lua at $OLD_REF"
 mkpkg "$scratch/pk-old" "$scratch/old.lua" 0.4.0-alpha.1
-mkpkg "$scratch/pk-new" "$here/packages/WayPointMU/installer.lua" 0.4.5-beta.3
+mkpkg "$scratch/pk-new" "$here/packages/WayPointMU/installer.lua" 0.4.6-beta.3
 
 HOME=$scratch/home; export HOME; mkdir -p "$HOME"
 run() { pkg=$1; shift; "$lsinst" run "$pkg/installer.lua" --yes --scope user --front console --offline --no-add-path "$@"; }
@@ -103,10 +103,10 @@ grep -q "Asking WayPointMU to close" "$scratch/run.log" || { cat "$scratch/run.l
 ok "stop_running asks a running client to close, then upgrades"
 
 # 4. what the upgrade did
-[ "$(cat "$HOME/.local/lib/wpmu/VERSION")" = "0.4.5-beta.3" ] || fail "wpmu's VERSION did not change"
-grep -q '"version": "0.4.5-beta.3"' "$HOME/.local/state/lsinst/records/org.waypointmu.json" || fail "the record's version did not change"
-grep -q "client 0.4.5-beta.3" "$HOME/.local/bin/waypointmu-client" || fail "the client program was not replaced"
-grep -q "scripts 0.4.5-beta.3" "$HOME/.local/lib/wpmu/wpmu/startup.tf" || fail "wpmu's scripts were not replaced"
+[ "$(cat "$HOME/.local/lib/wpmu/VERSION")" = "0.4.6-beta.3" ] || fail "wpmu's VERSION did not change"
+grep -q '"version": "0.4.6-beta.3"' "$HOME/.local/state/lsinst/records/org.waypointmu.json" || fail "the record's version did not change"
+grep -q "client 0.4.6-beta.3" "$HOME/.local/bin/waypointmu-client" || fail "the client program was not replaced"
+grep -q "scripts 0.4.6-beta.3" "$HOME/.local/lib/wpmu/wpmu/startup.tf" || fail "wpmu's scripts were not replaced"
 for b in $(sed -n 's/.*seed = "\([^"]*\)\.mudcpk".*/\1/p' "$scratch/pk-new/installer.lua"); do
   n=${b%-*}; v=${b##*-}
   [ -f "$HOME/.wpmu/pkgs/$n/$v/package" ] || fail "library $n $v did not arrive"

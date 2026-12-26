@@ -1,9 +1,9 @@
 -- WayPointMU installer: the terminal client (wpmu), the desktop client, and the
 -- libraries they use. Everything product-specific lives here; lsinst knows none of it.
 
-local INSTALLER_VERSION = "0.4.5-beta.3"  -- this installer's own (see versions.env)
-local VERSION = "0.4.5-beta.3"           -- the desktop client's
-local WPMU_VERSION = "0.4.5-beta.3"
+local INSTALLER_VERSION = "0.4.6-beta.3"  -- this installer's own (see versions.env)
+local VERSION = "0.4.6-beta.3"           -- the desktop client's
+local WPMU_VERSION = "0.4.6-beta.3"
 local REPO    = "https://raw.githubusercontent.com/waypointmu/waypointmu-packages/main"
 local ROOT    = "trust/gmcp-root-1.json"   -- the root the clients trust (public)
 
@@ -256,9 +256,9 @@ end
 local LIBS = {
   { name = "tf-lib", title = "Standard TF Library", seed = "tf-lib-5.0.8.mudcpk", version = "5.0.8",
     required = true, desc = "The TinyFugue standard library both clients are built on." },
-  { name = "cairn-tf", title = "Cairn TF Library", seed = "cairn-tf-0.1.4.mudcpk", version = "0.1.4",
+  { name = "cairn-tf", title = "Cairn TF Library", seed = "cairn-tf-0.1.6.mudcpk", version = "0.1.6",
     required = true, desc = "WayPointMU's own TF library: the boot layer and panel keys of both clients." },
-  { name = "help", title = "Help Library", seed = "help-0.3.1.mudcpk", version = "0.3.1",
+  { name = "help", title = "Help Library", seed = "help-0.3.3.mudcpk", version = "0.3.3",
     default = true, desc = "The help topics shown by wpmu and the desktop client." },
   { name = "object-editor-client", id = "lib-object-editor", title = "Object Editor",
     seed = "object-editor-client-1.2.1.mudcpk", version = "1.2.1", default = true, gui = true,
@@ -268,7 +268,7 @@ local LIBS = {
     depends = { "gui" }, desc = "The panel and layout machinery the desktop client's widgets are built on." },
   widget{ name = "waypoint-art-kit", title = "Waypoint Art Kit", seed = "waypoint-art-kit-0.1.0.mudcpk", version = "0.1.0",
     depends = { "gui" }, desc = "Shared artwork for the desktop client's widgets." },
-  widget{ name = "waypoint-chat", title = "Waypoint Chat", seed = "waypoint-chat-0.2.15.mudcpk", version = "0.2.15",
+  widget{ name = "waypoint-chat", title = "Waypoint Chat", seed = "waypoint-chat-0.2.19.mudcpk", version = "0.2.19",
     desc = "The chat window: channels, tells and history." },
   widget{ name = "waypoint-quickbar", title = "Waypoint Quickbar", seed = "waypoint-quickbar-0.1.6.mudcpk", version = "0.1.6",
     desc = "A bar of buttons for the commands you use most." },

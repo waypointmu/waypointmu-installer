@@ -159,7 +159,7 @@ namespace WpmuBA
             optList.BeginUpdate(); optList.Items.Clear(); optList.Groups.Clear();
             if (!app.LibsEnabled) optStatus.Text = "Libraries are turned off for this run (LIBS=0).";
             else if (!app.RegistryOk) optStatus.Text = "The library registry cannot be reached (" + app.RegistryError + "). WayPointMU will be installed without libraries; add them from the Package Manager when you are online.";
-            else optStatus.Text = "Read from " + app.RegistryUrl + ". Standard libraries are always installed. A library you tick also installs what it needs.";
+            else optStatus.Text = "Read from " + app.RegistryUrl + ". Everything from WaypointMU, latest versions, is selected; untick what you do not want. Standard libraries are always installed. A library you tick also installs what it needs.";
             if (app.LibsEnabled && app.RegistryOk)
             {
                 var sel = new HashSet<string>(app.Selected().Select(x => x.Id));
@@ -172,6 +172,7 @@ namespace WpmuBA
                     foreach (var l in members)
                     {
                         var it = new ListViewItem(l.Title + " " + l.Latest, grp) { Tag = l, Checked = sel.Contains(l.Id) };
+                        if (app.IsBlocked(l)) it.ForeColor = System.Drawing.SystemColors.GrayText;
                         it.SubItems.Add(NeedsText(l, sel));
                         optList.Items.Add(it);
                     }
@@ -184,6 +185,7 @@ namespace WpmuBA
         {
             var byId = app.Libs.ToDictionary(x => x.Id);
             if (l.Required) return "";
+            var blocked = app.BlockedReason(l, 0); if (blocked != null) return "not installed: " + blocked;
             var by = app.Libs.Where(x => !x.Required && app.UserSelection.Contains(x.Id) && x.Id != l.Id && app.Closure(new[] { x.Id }).Any(y => y.Id == l.Id)).ToList();
             if (!app.UserSelection.Contains(l.Id) && by.Count > 0) return "needed by " + string.Join(", ", by.Select(x => x.Title));
             return l.Requires.Length == 0 ? "" : "needs " + string.Join(", ", l.Requires.Select(r => byId.ContainsKey(r) ? byId[r].Title : r));
@@ -194,6 +196,7 @@ namespace WpmuBA
             var l = optList.Items[e.Index].Tag as Lib;
             if (l == null) return;
             if (l.Required) { e.NewValue = CheckState.Checked; optStatus.Text = l.Title + " is always installed."; return; }
+            if (app.IsBlocked(l)) { e.NewValue = CheckState.Unchecked; optStatus.Text = l.Title + " cannot be installed here: " + app.BlockedReason(l, 0) + "."; return; }
             if (e.NewValue == CheckState.Checked) app.UserSelection.Add(l.Id);
             else
             {
@@ -309,7 +312,7 @@ namespace WpmuBA
         internal void DetectFinished()
         {
             if (current != "Loading") { UpdateInstallEnabled(); return; }
-            if (app.Action == LaunchAction.Help) { MessageBox.Show(this, "Setup options: /install /repair /uninstall, /passive /quiet /norestart /log FILE, InstallFolder=PATH, OPT_<library>=1|0 (OPT_waypoint_chat=1), LIBS=0 (no libraries).", "WayPointMU Setup"); app.Cancel(); Close(); return; }
+            if (app.Action == LaunchAction.Help) { MessageBox.Show(this, "Setup options: /install /repair /uninstall, /passive /quiet /norestart /log FILE, InstallFolder=PATH, OPT_<library>=1|0 (OPT_waypoint_chat=0 leaves one out; everything is installed by default), LIBS=0 (no libraries).", "WayPointMU Setup"); app.Cancel(); Close(); return; }
             if (app.Action == LaunchAction.Uninstall || app.Action == LaunchAction.UnsafeUninstall || app.Action == LaunchAction.Repair) { loadingLabel.Text = "Starting..."; return; }
             if (app.ClientPresent) { Show("Modify"); return; }
             Show("Install"); UpdateInstallEnabled(); UpdateRegText();

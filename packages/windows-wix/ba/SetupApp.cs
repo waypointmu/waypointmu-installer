@@ -187,19 +187,43 @@ namespace WpmuBA
         private void Discover()
         {
             string err;
-            var latest = gm.Search(out err);
+            Dictionary<string, string> skip;
+            var latest = gm.Search(out err, out skip);
             if (latest == null) { registryOk = false; registryError = err; Log("the registry could not be read: " + err); }
             else
             {
                 registryOk = true;
-                foreach (var l in libs) { string v; if (latest.TryGetValue(l.Id, out v)) l.Latest = v; }
+                foreach (var l in libs) { string v; if (latest.TryGetValue(l.Id, out v)) l.Latest = v; string why; if (skip.TryGetValue(l.Id, out why)) l.Skip = why; }
                 var gone = libs.Where(x => x.Latest == null).Select(x => x.Id).ToList();
                 if (gone.Count > 0) Log("not in the registry: " + string.Join(",", gone));
+                var ours = new HashSet<string>(libs.Select(x => x.Id));
+                var extra = latest.Keys.Where(k => !ours.Contains(k)).OrderBy(k => k).ToList();
+                if (extra.Count > 0) Log("skipped: registry packages this installer does not offer (client built-ins or other programs): " + string.Join(", ", extra));
+                foreach (var l in libs.Where(x => x.Skip != null)) Log("skipped: " + l.Id + " because " + l.Skip);
+                foreach (var l in libs.Where(x => x.Skip == null && IsBlocked(x))) Log("skipped: " + l.Id + " because a package it needs cannot be installed here");
                 Log("registry ok: " + string.Join(", ", libs.Where(x => x.Latest != null).Select(x => x.Id + " " + x.Latest)));
             }
+            if (registryOk) LogDecisions();
             discoveryDone = true;
             Post(() => { if (form != null) form.DiscoveryFinished(); });
             TryAutoStart();
+        }
+
+        private void LogDecisions()
+        {
+            var sel = Selected();
+            foreach (var l in sel)
+            {
+                if (l.Required) Log("selected: " + l.Id + " " + (l.Latest ?? l.Version) + " (always installed)");
+                else if (user.Contains(l.Id)) Log("selected: " + l.Id + " " + (l.Latest ?? l.Version) + " (default: everything from WaypointMU)");
+                else
+                {
+                    var by = sel.Where(x => x.Id != l.Id && Closure(new[] { x.Id }).Any(y => y.Id == l.Id)).Select(x => x.Id);
+                    Log("pulled in: " + l.Id + " " + (l.Latest ?? l.Version) + " because " + string.Join(", ", by) + " needs it");
+                }
+            }
+            foreach (var l in libs.Where(x => !x.Required && !user.Contains(x.Id) && !sel.Any(y => y.Id == x.Id) && !IsBlocked(x))) Log("skipped: " + l.Id + " because it was left out (OPT_ or LIBS)");
+            Log("install order (dependencies first): " + string.Join(", ", sel.Select(x => x.Id)));
         }
 
         // ----------------------------------------------------------------- selection
@@ -221,7 +245,27 @@ namespace WpmuBA
         /// <summary>Everything that will be installed: the required libraries, the ticked ones and what they need, requirements first.</summary>
         internal List<Lib> Selected()
         {
-            return Closure(libs.Where(x => x.Required).Select(x => x.Id).Concat(user).Distinct()).ToList();
+            var list = Closure(libs.Where(x => x.Required).Select(x => x.Id).Concat(user).Distinct()).Where(x => !IsBlocked(x)).ToList();
+            return list;
+        }
+
+        /// <summary>A package the registry says does not fit this program, or one that needs such a package: shown unticked with the reason, never installed.</summary>
+        internal bool IsBlocked(Lib l)
+        {
+            return BlockedReason(l, 0) != null;
+        }
+        internal string BlockedReason(Lib l, int depth)
+        {
+            if (l.Skip != null) return l.Skip;
+            if (depth > 20) return null;
+            var byId = libs.ToDictionary(x => x.Id);
+            foreach (var r in l.Requires)
+            {
+                Lib d; if (!byId.TryGetValue(r, out d)) continue;
+                var why = BlockedReason(d, depth + 1);
+                if (why != null) return "it needs " + d.Title + ", which cannot be installed here";
+            }
+            return null;
         }
 
         // ----------------------------------------------------------------- Burn events
