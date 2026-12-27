@@ -6,7 +6,7 @@
 # trigger, so tagging this repository never starts it. Everything is kept as a workflow artifact; it is attached to a release
 # ONLY if release_tag is given, and that release must already exist (this workflow never creates one). The attach step ADDS the
 # Windows files to the release and MERGES their lines into the release's SHA256SUMS (it never replaces the Linux lines).
-# Not signed: there is no Authenticode certificate yet (SmartScreen will warn).
+# Run on a tag (Actions > windows-wix > Run workflow > pick the tag) it is signed with Azure Artifact Signing.
 name: windows-wix
 
 on:
@@ -32,6 +32,11 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    # on a tag the build signs what it makes (Azure Artifact Signing lets this repository's tag builds in)
+    environment: ${{ github.ref_type == 'tag' && 'release' || '' }}
+    permissions:
+      contents: read
+      id-token: write
     defaults:
       run:
         shell: bash
@@ -56,7 +61,9 @@ jobs:
           path: deps/packages
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: |
+            8.0.x
+            10.0.x
       - uses: actions/setup-go@v5
         with:
           go-version-file: deps/gmcpkg/go.mod
@@ -72,10 +79,20 @@ jobs:
           wix extension add -g WixToolset.UI.wixext/5.0.2
           wix extension list -g
           wix --version
+      - name: .NET 10 and Microsoft's sign tool
+        if: github.ref_type == 'tag'
+        run: dotnet tool install --global sign --version 0.9.1-beta.26227.3
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        if: github.ref_type == 'tag'
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       - name: Build the installer
         env:
           GMCPKG_SRC: ${{ github.workspace }}/deps/gmcpkg
           PACKAGES_DIR: ${{ github.workspace }}/deps/packages
+          WAYPOINT_SIGN: ${{ github.ref_type == 'tag' && format('{0}/scripts/windows-sign.sh', github.workspace) || '' }}
         run: |
           export PATH="$(cygpath -u "$USERPROFILE")/.dotnet/tools:/c/Program Files/7-Zip:$PATH"
           which wix 7z python3 gh go dotnet

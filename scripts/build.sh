@@ -62,6 +62,7 @@ need() {
 echo "== checking the releases are complete"
 wv=${WPMU_TAG#v}; cv=${CLIENT_TAG#v}
 need waypointmu/lsinst "$LSINST_TAG" lsinst-linux-amd64 lsinst-linux-arm64 lsinst-gui-linux-amd64
+need waypointmu/gmcpkg "$GMCPKG_TAG" gmcpkg-linux-amd64
 need waypointmu/wpmu "$WPMU_TAG" "wpmu-$wv-linux-amd64.tar.gz"
 need waypointmu/waypointmu-client "$CLIENT_TAG" "WaypointMU-$cv-linux-amd64.tar.gz"
 # the libraries named in versions.env and in installer.lua are the same set, and each is in the registry checkout
@@ -118,7 +119,9 @@ python3 scripts/check-libs.py --packages "$PACKAGES_DIR" --client-binary "$pkg/p
 
 echo "== gmcpkg $GMCPKG_REF"
 [ "$(git -C "$GMCPKG_SRC" rev-parse HEAD)" = "$GMCPKG_REF" ] || die "$GMCPKG_SRC is not at $GMCPKG_REF"
-(cd "$GMCPKG_SRC" && GOWORK=off CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o "$pkg/payload/tools/gmcpkg-amd64" ./cmd/gmcpkg)
+g_dir=$(fetch waypointmu/gmcpkg "$GMCPKG_TAG" gmcpkg-linux-amd64)
+cp "$g_dir/gmcpkg-linux-amd64" "$pkg/payload/tools/gmcpkg-amd64"
+chmod 755 "$pkg/payload/tools/gmcpkg-amd64"
 gmcpkg="$work/gmcpkg-host"
 (cd "$GMCPKG_SRC" && GOWORK=off CGO_ENABLED=0 go build -trimpath -o "$gmcpkg" ./cmd/gmcpkg)
 

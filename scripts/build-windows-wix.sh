@@ -41,6 +41,8 @@ wx=packages/windows-wix
 exts="-ext WixToolset.Util.wixext"
 # WiX prints one warning on non-Windows hosts (WIX0000: undefined behaviour); keep the rest
 wixrun() { "$WIX" "$@"; }
+# a release build signs what it makes (scripts/windows-sign.sh); other builds leave WAYPOINT_SIGN unset
+sign_file() { [ -z "${WAYPOINT_SIGN:-}" ] || bash "$WAYPOINT_SIGN" "$1"; }
 
 
 echo "== inputs (client, libraries, signatures)"
@@ -53,6 +55,7 @@ echo "== client MSI $CLIENT_MSI_VERSION"
 wixrun build "$wx/Client.wxs" -arch x64 $exts \
   -d ClientExe="$work/waypointmu-client.exe" -d ClientVersion="$CLIENT_MSI_VERSION" -d IconFile="$icon" \
   -o "$work/msi/WayPointMU-Client-$CLIENT_VERSION.msi"
+sign_file "$work/msi/WayPointMU-Client-$CLIENT_VERSION.msi"
 
 echo "== setup window (managed bootstrapper application)"
 ba="$work/ba"; rm -rf "$ba"; mkdir -p "$ba"
@@ -63,6 +66,8 @@ mba=$(find "$nugetdir/wixtoolset.bootstrapperapplicationapi" -path '*win-x64*' -
 cp "$mba" "$ba/mbanative.dll"
 for f in WpmuBA.exe WixToolset.BootstrapperApplicationApi.dll mbanative.dll; do [ -f "$ba/$f" ] || die "$f was not built"; done
 
+sign_file "$ba/WpmuBA.exe"
+
 echo "== theme data, manifest and the includes it feeds"
 $py theme --work "$work"
 if [ -n "$wv2" ]; then $py manifest --work "$work" --out "$out" --webview2-file "$wv2"
@@ -72,6 +77,15 @@ echo "== bundle WayPointMU-Setup-$INSTALLER_VERSION.exe (client, gmcpkg, trust r
 name="WayPointMU-Setup-$INSTALLER_VERSION.exe"
 wixrun build "$wx/Bundle.wxs" -arch x64 -ext WixToolset.BootstrapperApplications.wixext $exts \
   -i "$work/gen" -d GenDir="$work/gen" -d BaDir="$ba" -d WorkDir="$work" -d IconFile="$icon" -o "$out/$name"
+
+# a Burn bundle is signed in two parts: the engine inside it, then the whole file
+if [ -n "${WAYPOINT_SIGN:-}" ]; then
+  wixrun burn detach "$out/$name" -engine "$work/engine.exe"
+  sign_file "$work/engine.exe"
+  wixrun burn reattach "$out/$name" -engine "$work/engine.exe" -o "$work/$name"
+  sign_file "$work/$name"
+  mv "$work/$name" "$out/$name"
+fi
 
 echo "== outputs"
 ls -l "$out"

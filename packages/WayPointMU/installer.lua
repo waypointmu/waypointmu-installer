@@ -1,9 +1,9 @@
 -- WayPointMU installer: the terminal client (wpmu), the desktop client, and the
 -- libraries they use. Everything product-specific lives here; lsinst knows none of it.
 
-local INSTALLER_VERSION = "0.4.6-beta.3"  -- this installer's own (see versions.env)
-local VERSION = "0.4.6-beta.3"           -- the desktop client's
-local WPMU_VERSION = "0.4.6-beta.3"
+local INSTALLER_VERSION = "0.4.6-beta.6"  -- this installer's own (see versions.env)
+local VERSION = "0.4.6-beta.6"           -- the desktop client's
+local WPMU_VERSION = "0.4.6-beta.6"
 local REPO    = "https://raw.githubusercontent.com/waypointmu/packages/main"
 local ROOT    = "trust/gmcp-root-1.json"   -- the root the clients trust (public)
 

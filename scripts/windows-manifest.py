@@ -57,6 +57,12 @@ def run(cmd, **kw):
     return r.stdout
 
 
+def sign(path):
+    """Signs a Windows program when the build has a signer (WAYPOINT_SIGN: a release build)."""
+    if os.environ.get("WAYPOINT_SIGN"):
+        run(["bash", os.environ["WAYPOINT_SIGN"], path])
+
+
 def hashes(path):
     a, b = hashlib.sha256(), hashlib.sha512()
     with open(path, "rb") as f:
@@ -220,6 +226,7 @@ def cmd_fetch(a):
             die("%s is not a Windows program" % exe)
     if os.path.getsize(exe) < 1000000:
         die("%s is too small to be the client" % exe)
+    sign(exe)
     client_exe_sha = sha256_of(exe)
     # guard: the installer must pack current libraries (staged set = registry latest, client's embedded cairn = registry latest)
     r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "check-libs.py"), "--packages", os.path.abspath(a.packages),
@@ -285,6 +292,8 @@ def cmd_fetch(a):
                 if not ids[rid]["required"]:
                     die("%s is required but needs the optional %s" % (l["id"], rid))
     detect_cycles(libs)
+
+    sign(win_gmcpkg)
 
     inputs = {
         "installer_version": iv, "bundle_version": numeric_version(iv),

@@ -73,16 +73,50 @@ jobs:
             dist/CONTENTS.txt
           if-no-files-found: error
 
-  release:
+  sign:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: WayPointMU-Setup
+          path: dist
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Sign the setup, pack and hash it again, and check it still opens
+        run: |
+          cd dist
+          ../scripts/elfsig.sh sign WayPointMU-Setup
+          chmod 755 WayPointMU-Setup
+          ../scripts/elfsig.sh verify WayPointMU-Setup
+          ./WayPointMU-Setup --dry-run --json >/dev/null
+          tar -czf WayPointMU-Setup.tar.gz WayPointMU-Setup
+          sha256sum WayPointMU-Setup WayPointMU-Setup.tar.gz > SHA256SUMS && cat SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: sign
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: WayPointMU-Setup
+          name: signed
           path: dist
       - uses: softprops/action-gh-release@v2
         with:
