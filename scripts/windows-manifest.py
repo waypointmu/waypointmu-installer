@@ -185,7 +185,7 @@ def verify_release_asset(repo, tag, dest, name):
 
 def cmd_fetch(a):
     env = read_env(os.path.join(ROOT, "versions.env"))
-    for k in ("CLIENT_TAG", "SEED_LIBS", "GMCPKG_REF"):
+    for k in ("CLIENT_TAG", "SEED_LIBS", "GMCPKG_REF", "GMCPKG_TAG"):
         if not env.get(k):
             die("%s is empty in versions.env" % k)
     work = os.path.abspath(a.work)
@@ -246,7 +246,11 @@ def cmd_fetch(a):
         die("the registry's root/1.json differs from packages/WayPointMU/trust/gmcp-root-1.json")
     commit = run(["git", "-C", pkgs, "rev-parse", "HEAD"]).strip()
     gmcpkg = a.gmcpkg or build_gmcpkg(env["GMCPKG_REF"], os.path.abspath(a.gmcpkg_src), work)
-    win_gmcpkg = build_gmcpkg(env["GMCPKG_REF"], os.path.abspath(a.gmcpkg_src), work, windows=True)
+    # the setup carries the released, already signed program (GMCPKG_TAG), not a build of its own
+    gdl = os.path.join(work, "dl", "gmcpkg")
+    gh_download("waypointmu/gmcpkg", env["GMCPKG_TAG"], "gmcpkg-windows-amd64.exe", gdl)
+    verify_release_asset("waypointmu/gmcpkg", env["GMCPKG_TAG"], gdl, "gmcpkg-windows-amd64.exe")
+    win_gmcpkg = os.path.join(gdl, "gmcpkg-windows-amd64.exe")
     shutil.copy(pinned if os.path.isfile(pinned) else root, os.path.join(work, "gmcp-root-1.json"))
 
     meta = json.load(open(os.path.join(WIX_DIR, "components.json"), encoding="utf-8"))["libraries"]
@@ -292,8 +296,6 @@ def cmd_fetch(a):
                 if not ids[rid]["required"]:
                     die("%s is required but needs the optional %s" % (l["id"], rid))
     detect_cycles(libs)
-
-    sign(win_gmcpkg)
 
     inputs = {
         "installer_version": iv, "bundle_version": numeric_version(iv),
