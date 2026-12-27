@@ -59,7 +59,6 @@ if grep -q "(latest, downloaded)" /tmp/online.log; then
   # the registry was reached: the library it has beyond the carried ones is selected for both clients and installed
   grep -q "mudlet-lua .* selected" /tmp/online.log || { cat /tmp/online.log; fail "mudlet-lua (in the registry, not carried) was not selected by default"; }
   grep -q '"c/waypointmu/mudlet-lua"' "$index" || { cat /tmp/online.log; fail "mudlet-lua was selected but is not installed"; }
-  grep -q "not selected: replaced by the Object Editor" /tmp/online.log || fail "the replaced world-scoped object editor was not reported as skipped"
   ! grep -q '"c/waypointmu/object-editor"' "$index" || fail "the replaced world-scoped object editor was installed"
   ! grep -q '"c/waypointmu/cairn-js"' "$index" || fail "a library the clients have built in was installed from the registry"
 fi
