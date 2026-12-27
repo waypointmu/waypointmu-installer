@@ -78,7 +78,7 @@ for d in $shared_before; do [ -d "$d" ] || fail "uninstall removed the shared fo
 [ ! -e "$bin/wpmu" ] || fail "wpmu left behind"
 [ ! -e "$wlib/VERSION" ] || fail "wpmu scripts left behind"
 [ ! -d "$pk/tf-lib" ] && [ ! -d "$pk/cairn-tf" ] || fail "the libraries were left behind in $pk"
-! grep -q '"waypointmu/' "$index" || fail "the index still names packages that were uninstalled"
+! grep -q '"c/waypointmu/' "$index" || fail "the index still names packages that were uninstalled"
 
 # a terminal opened without logging in again (a non-login shell, which reads .bashrc and not .profile) finds wpmu
 if [ "$scope" = user ] && command -v bash >/dev/null 2>&1; then

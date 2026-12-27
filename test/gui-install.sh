@@ -24,7 +24,7 @@ grep -q '"c/waypointmu/object-editor-client"' "$idx" || { cat "$HOME/install.log
 # (offline: the carried copies; with a connection the newest of each is installed instead, so only the names are checked)
 for w in waypoint-chat waypoint-room waypoint-quickbar layout-core waypoint-art-kit waypoint-vitals waypoint-mapper waypoint-favlayouts waypoint-contrib; do
   [ -d "$HOME/.wpmu/pkgs/$w" ] || fail "the widget library $w is not in pkgs/ (every waypointmu library is selected by default)"
-  grep -q "\"waypointmu/$w\"" "$idx" || fail "$w is not in $idx"
+  grep -q "\"c/waypointmu/$w\"" "$idx" || fail "$w is not in $idx"
 done
 "$HOME/.local/bin/wpmu" --libs | grep -q "^tf-lib .*: $HOME/.wpmu/pkgs/tf-lib" || fail "wpmu does not find its library"
 "$HOME/.local/bin/wpmu" --libs | grep -q object-editor && fail "the desktop client's package shows up as one of wpmu's libraries"
