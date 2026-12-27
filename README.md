@@ -407,8 +407,8 @@ Run it from Actions, workflow **windows** (manual only: it never starts on a pus
 artifact `WayPointMU-Setup-windows`; give `release_tag` (an existing release of this repository) to attach it there too.
 
 **Untested:** the whole build in CI; installing, upgrading over a Wails-made install, the running-program check, the
-uninstaller and the WebView2 step on real Windows; shortcuts and the registry entry. The setup is unsigned
-(SmartScreen will warn). The client's self-update does not use this file (it only updates the macOS disk image so far).
+uninstaller and the WebView2 step on real Windows; shortcuts and the registry entry. A release build of the setup is code-signed
+(SmartScreen may still warn while the publisher is new). The client's self-update does not use this file (it only updates the macOS disk image so far).
 
 **WiX successor.** `packages/windows-wix/` is a WiX 5 Burn bundle that replaces this NSIS setup. It is **one file**,
 `WayPointMU-Setup-<ver>.exe`, holding the client MSI, a setup window of its own (a managed bootstrapper application), the Windows
