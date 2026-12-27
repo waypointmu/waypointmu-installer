@@ -35,7 +35,7 @@ ROOT = os.path.normpath(os.path.join(HERE, ".."))
 WIX_DIR = os.path.join(ROOT, "packages", "windows-wix")
 SCHEMA = 1
 CLIENT_REPO = "waypointmu/waypointmu-client"
-REGISTRY_REPO = "waypointmu/waypointmu-packages"
+REGISTRY_REPO = "waypointmu/packages"
 INSTALLER_REPO = "waypointmu/waypointmu-installer"
 # Microsoft's Evergreen bootstrapper (a ~1.7 MB stub that itself downloads the current runtime). The fwlink always serves
 # the newest stub, so its hash drifts: it is therefore fetched at BUILD time and carried inside the bundle (never
@@ -586,7 +586,7 @@ def main():
     sp = p.add_subparsers(dest="cmd", required=True)
     f = sp.add_parser("fetch")
     f.add_argument("--work", required=True)
-    f.add_argument("--packages", default=os.path.join(ROOT, "..", "waypointmu-packages"))
+    f.add_argument("--packages", default=os.path.join(ROOT, "..", "packages"))
     f.add_argument("--gmcpkg", help="a built gmcpkg binary (else built from --gmcpkg-src at GMCPKG_REF)")
     f.add_argument("--gmcpkg-src", default=os.path.join(ROOT, "..", "gmcpkg"))
     f.set_defaults(fn=cmd_fetch)

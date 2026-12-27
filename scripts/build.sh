@@ -5,11 +5,11 @@
 #
 # It reads versions.env, downloads the lsinst, wpmu and client releases (checking their checksums),
 # builds gmcpkg from the pinned commit, takes the seed libraries and the trust root from a checkout of
-# waypointmu-packages and checks each library's signature, then runs `lsinst build`.
+# packages and checks each library's signature, then runs `lsinst build`.
 #
 # Where the other repositories are (CI checks them out; on a workstation they are beside this one):
 #   GMCPKG_SRC      a gmcpkg checkout at GMCPKG_REF          (default ../gmcpkg)
-#   PACKAGES_DIR    a waypointmu-packages checkout           (default ../waypointmu-packages)
+#   PACKAGES_DIR    a packages checkout           (default ../packages)
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 cd "$here"
@@ -18,7 +18,7 @@ cd "$here"
 out="$here/dist"
 [ "${1:-}" = "--out" ] && out=$2
 GMCPKG_SRC=${GMCPKG_SRC:-$here/../gmcpkg}
-PACKAGES_DIR=${PACKAGES_DIR:-$here/../waypointmu-packages}
+PACKAGES_DIR=${PACKAGES_DIR:-$here/../packages}
 work="$here/build"
 rm -rf "$work"; mkdir -p "$work/dl" "$out"
 

@@ -10,7 +10,7 @@ Fails (exit 1, one line per problem) when
     registry's latest c/waypointmu/cairn-lua / c/waypointmu/cairn-js: the installer never installs those from the
     repository, so a stale client would mean an update prompt on first start;
   - (--lua) the seed = lines of installer.lua differ from SEED_LIBS.
-The registry is the signed waypointmu-packages checkout (index.json, written at publish time)."""
+The registry is the signed packages checkout (index.json, written at publish time)."""
 import argparse, json, os, re, sys
 
 BUILT_IN = ("cairn-js", "cairn-lua")

@@ -4,7 +4,7 @@
 local INSTALLER_VERSION = "0.4.6-beta.3"  -- this installer's own (see versions.env)
 local VERSION = "0.4.6-beta.3"           -- the desktop client's
 local WPMU_VERSION = "0.4.6-beta.3"
-local REPO    = "https://raw.githubusercontent.com/waypointmu/waypointmu-packages/main"
+local REPO    = "https://raw.githubusercontent.com/waypointmu/packages/main"
 local ROOT    = "trust/gmcp-root-1.json"   -- the root the clients trust (public)
 
 installer.meta{
@@ -258,7 +258,7 @@ local LIBS = {
     required = true, desc = "The TinyFugue standard library both clients are built on." },
   { name = "cairn-tf", title = "Cairn TF Library", seed = "cairn-tf-0.1.6.mudcpk", version = "0.1.6",
     required = true, desc = "WayPointMU's own TF library: the boot layer and panel keys of both clients." },
-  { name = "help", title = "Help Library", seed = "help-0.3.3.mudcpk", version = "0.3.3",
+  { name = "help", title = "Help Library", seed = "help-0.3.4.mudcpk", version = "0.3.4",
     default = true, desc = "The help topics shown by wpmu and the desktop client." },
   { name = "object-editor-client", id = "lib-object-editor", title = "Object Editor",
     seed = "object-editor-client-1.2.1.mudcpk", version = "1.2.1", default = true, gui = true,

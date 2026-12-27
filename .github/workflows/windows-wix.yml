@@ -52,8 +52,8 @@ jobs:
           path: deps/gmcpkg
       - uses: actions/checkout@v4
         with:
-          repository: waypointmu/waypointmu-packages
-          path: deps/waypointmu-packages
+          repository: waypointmu/packages
+          path: deps/packages
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
@@ -75,7 +75,7 @@ jobs:
       - name: Build the installer
         env:
           GMCPKG_SRC: ${{ github.workspace }}/deps/gmcpkg
-          PACKAGES_DIR: ${{ github.workspace }}/deps/waypointmu-packages
+          PACKAGES_DIR: ${{ github.workspace }}/deps/packages
         run: |
           export PATH="$(cygpath -u "$USERPROFILE")/.dotnet/tools:/c/Program Files/7-Zip:$PATH"
           which wix 7z python3 gh go dotnet

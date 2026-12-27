@@ -13,7 +13,7 @@
 #                http://127.0.0.1:8099 served from the folder holding the MSIs), plus manifest-qa.json. For testing the
 #                download path without publishing anything. Never attach these to a release.
 #   GMCPKG_SRC   a gmcpkg checkout at GMCPKG_REF   (default ../gmcpkg)
-#   PACKAGES_DIR a waypointmu-packages checkout     (default ../waypointmu-packages)
+#   PACKAGES_DIR a packages checkout     (default ../packages)
 #   WIX_EXE      the wix executable                 (default: wix; not WIX, which the Windows runners set to the WiX 3 folder)
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -30,7 +30,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 GMCPKG_SRC=${GMCPKG_SRC:-$here/../gmcpkg}
-PACKAGES_DIR=${PACKAGES_DIR:-$here/../waypointmu-packages}
+PACKAGES_DIR=${PACKAGES_DIR:-$here/../packages}
 WIX=${WIX_EXE:-wix}
 die() { echo "build-windows-wix: $*" >&2; exit 1; }
 sum() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }

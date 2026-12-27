@@ -5,12 +5,12 @@
 #   scripts/build-windows.sh [--out DIR]
 #
 # It reads versions.env (INSTALLER_VERSION, CLIENT_TAG, SEED_LIBS, GMCPKG_REF), downloads the client's Windows program
-# from its release (checking its checksum), takes the seed libraries and the trust root from a waypointmu-packages
+# from its release (checking its checksum), takes the seed libraries and the trust root from a packages
 # checkout and checks each library's signature with gmcpkg, then runs makensis on packages/windows/WayPointMU.nsi.
 # SEED_LIBS is the one list for both installers: this script reads it and nothing else names libraries.
 #
 #   GMCPKG_SRC      a gmcpkg checkout at GMCPKG_REF          (default ../gmcpkg)
-#   PACKAGES_DIR    a waypointmu-packages checkout           (default ../waypointmu-packages)
+#   PACKAGES_DIR    a packages checkout           (default ../packages)
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 cd "$here"
@@ -19,7 +19,7 @@ cd "$here"
 out="$here/dist"
 [ "${1:-}" = "--out" ] && out=$2
 GMCPKG_SRC=${GMCPKG_SRC:-$here/../gmcpkg}
-PACKAGES_DIR=${PACKAGES_DIR:-$here/../waypointmu-packages}
+PACKAGES_DIR=${PACKAGES_DIR:-$here/../packages}
 work="$here/build/windows"
 rm -rf "$work"; mkdir -p "$work/dl" "$work/libs" "$out"
 
