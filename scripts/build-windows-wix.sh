@@ -41,6 +41,8 @@ wx=packages/windows-wix
 exts="-ext WixToolset.Util.wixext"
 # WiX prints one warning on non-Windows hosts (WIX0000: undefined behaviour); keep the rest
 wixrun() { "$WIX" "$@"; }
+# for windows-manifest.py, which signs too
+if command -v cygpath >/dev/null 2>&1; then BUILD_BASH=$(cygpath -w "$BASH"); export BUILD_BASH; fi
 # a release build signs what it makes (scripts/windows-sign.sh); other builds leave WAYPOINT_SIGN unset
 sign_file() { [ -z "${WAYPOINT_SIGN:-}" ] || bash "$WAYPOINT_SIGN" "$1"; }
 

@@ -60,7 +60,8 @@ def run(cmd, **kw):
 def sign(path):
     """Signs a Windows program when the build has a signer (WAYPOINT_SIGN: a release build)."""
     if os.environ.get("WAYPOINT_SIGN"):
-        run(["bash", os.environ["WAYPOINT_SIGN"], path])
+        # Windows' own bash.exe is the Linux subsystem's: the build script names the shell it runs in
+        run([os.environ.get("BUILD_BASH") or "bash", os.environ["WAYPOINT_SIGN"], path])
 
 
 def hashes(path):
