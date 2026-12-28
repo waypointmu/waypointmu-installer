@@ -256,7 +256,7 @@ end
 local LIBS = {
   { name = "tf-lib", title = "Standard TF Library", seed = "tf-lib-5.0.8.mudcpk", version = "5.0.8",
     required = true, desc = "The TinyFugue standard library both clients are built on." },
-  { name = "cairn-tf", title = "Cairn TF Library", seed = "cairn-tf-0.1.6.mudcpk", version = "0.1.6",
+  { name = "cairn-tf", title = "Cairn TF Library", seed = "cairn-tf-0.1.8.mudcpk", version = "0.1.8",
     required = true, desc = "WayPointMU's own TF library: the boot layer and panel keys of both clients." },
   { name = "help", title = "Help Library", seed = "help-0.3.5.mudcpk", version = "0.3.5",
     default = true, desc = "The help topics shown by wpmu and the desktop client." },
@@ -268,11 +268,11 @@ local LIBS = {
     depends = { "gui" }, desc = "The panel and layout machinery the desktop client's widgets are built on." },
   widget{ name = "waypoint-art-kit", title = "Waypoint Art Kit", seed = "waypoint-art-kit-0.1.0.mudcpk", version = "0.1.0",
     depends = { "gui" }, desc = "Shared artwork for the desktop client's widgets." },
-  widget{ name = "waypoint-chat", title = "Waypoint Chat", seed = "waypoint-chat-0.2.19.mudcpk", version = "0.2.19",
+  widget{ name = "waypoint-chat", title = "Waypoint Chat", seed = "waypoint-chat-0.2.20.mudcpk", version = "0.2.20",
     desc = "The chat window: channels, tells and history." },
-  widget{ name = "waypoint-quickbar", title = "Waypoint Quickbar", seed = "waypoint-quickbar-0.1.6.mudcpk", version = "0.1.6",
+  widget{ name = "waypoint-quickbar", title = "Waypoint Quickbar", seed = "waypoint-quickbar-0.1.7.mudcpk", version = "0.1.7",
     desc = "A bar of buttons for the commands you use most." },
-  widget{ name = "waypoint-vitals", title = "Waypoint Vitals", seed = "waypoint-vitals-0.1.2.mudcpk", version = "0.1.2",
+  widget{ name = "waypoint-vitals", title = "Waypoint Vitals", seed = "waypoint-vitals-0.1.3.mudcpk", version = "0.1.3",
     desc = "Health and status bars." },
   widget{ name = "waypoint-mapper", title = "Waypoint Mapper", seed = "waypoint-mapper-0.2.2.mudcpk", version = "0.2.2",
     desc = "The automapper." },
@@ -280,7 +280,7 @@ local LIBS = {
     depends = { "gui" }, desc = "Favourite window layouts, per world." },
   widget{ name = "waypoint-contrib", title = "Waypoint Contributed Widgets", seed = "waypoint-contrib-0.1.1.mudcpk", version = "0.1.1",
     desc = "Widgets contributed by players." },
-  widget{ name = "waypoint-room", title = "Waypoint Room", seed = "waypoint-room-0.1.9.mudcpk", version = "0.1.9",
+  widget{ name = "waypoint-room", title = "Waypoint Room", seed = "waypoint-room-0.1.10.mudcpk", version = "0.1.10",
     desc = "The room window: description, exits and who is here." },
 }
 
