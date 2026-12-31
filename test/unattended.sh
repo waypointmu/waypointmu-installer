@@ -21,13 +21,13 @@ fi
 "$setup" --yes --scope "$scope" --front console --offline --no-add-path >/tmp/install.log 2>&1 || { cat /tmp/install.log; fail "install"; }
 [ -x "$bin/wpmu" ] || fail "wpmu missing"
 [ -f "$wlib/wpmu/startup.tf" ] || fail "wpmu scripts are not in $wlib"
-for f in tf-lib-5.0.8 cairn-tf-0.1.8 help-0.3.5; do
-  [ -d "$pk/${f%-*}/${f##*-}" ] || fail "$f missing in $pk"
-  [ -f "$pk/${f%-*}/${f##*-}/mudpackage.json" ] || fail "$f has no manifest in its folder"
+# what both clients need at start, at whatever version this setup carries
+for f in cairn-gtf help; do
+  ls "$pk/$f"/*/mudpackage.json >/dev/null 2>&1 || fail "$f missing in $pk, or has no manifest in its folder"
 done
 index="$(dirname "$pk")/packages.json"
 [ -f "$index" ] || fail "no packages.json beside $pk"
-grep -q '"c/waypointmu/tf-lib"' "$index" || fail "tf-lib is not in the index"
+grep -q '"c/waypointmu/cairn-gtf"' "$index" || fail "cairn-gtf is not in the index"
 [ ! -e "$bin/waypointmu-client" ] || fail "GUI client installed without a display"
 "$bin/wpmu" --version | head -1
 
@@ -37,10 +37,10 @@ if [ "$scope" = global ]; then
   other=$(getent passwd | awk -F: '$3>=1000 && $1!="nobody"{print $1; exit}')
   [ -n "$other" ] || fail "no ordinary user to test with"
   su "$other" -c "$bin/wpmu --libs" >/tmp/other.txt 2>&1 || true
-  grep -q "tf-lib .*: /usr/local/share/waypointmu/pkgs/tf-lib" /tmp/other.txt || { cat /tmp/other.txt; fail "another user cannot see the system libraries"; }
+  grep -q "cairn-gtf .*: /usr/local/share/waypointmu/pkgs/cairn-gtf" /tmp/other.txt || { cat /tmp/other.txt; fail "another user cannot see the system libraries"; }
   [ ! -e "/home/$other/.wpmu/pkgs" ] || fail "the system libraries were copied into a user's home"
 else
-  "$bin/wpmu" --libs | grep -q "tf-lib .*: $HOME/.wpmu/pkgs/tf-lib" || fail "user libraries not found by wpmu --libs"
+  "$bin/wpmu" --libs | grep -q "cairn-gtf .*: $HOME/.wpmu/pkgs/cairn-gtf" || fail "user libraries not found by wpmu --libs"
   grep -q . "$HOME/.local/lib/wpmu/VERSION" || fail "no VERSION beside wpmu's scripts"
 fi
 
@@ -50,25 +50,21 @@ for g in waypoint-chat waypoint-vitals layout-core object-editor-client; do
 done
 ! grep -q 'object-editor' "$index" || fail "the object editor is in wpmu's index"
 
-# with a connection: the newest of everything the registry has for wpmu is selected by default, each decision is
-# logged, and a package that cannot be installed is skipped, never failing the install. (The network is not
+# with a connection: the newest release of each library is fetched, and one that cannot be is taken from the setup. (The network is not
 # available everywhere: when the registry cannot be reached the copies are used and the test still passes.)
 "$setup" --yes --scope "$scope" --front console --no-add-path >/tmp/online.log 2>&1 || { cat /tmp/online.log; fail "online install"; }
-for f in tf-lib cairn-tf help; do [ -d "$pk/$f" ] || fail "$f missing after an online install"; done
-if grep -q "(latest, downloaded)" /tmp/online.log; then
-  # the registry was reached: the library it has beyond the carried ones is selected for both clients and installed
-  grep -q "mudlet-lua .* selected" /tmp/online.log || { cat /tmp/online.log; fail "mudlet-lua (in the registry, not carried) was not selected by default"; }
-  grep -q '"c/waypointmu/mudlet-lua"' "$index" || { cat /tmp/online.log; fail "mudlet-lua was selected but is not installed"; }
-  ! grep -q '"c/waypointmu/object-editor"' "$index" || fail "the replaced world-scoped object editor was installed"
-  ! grep -q '"c/waypointmu/cairn-js"' "$index" || fail "a library the clients have built in was installed from the registry"
-fi
+for f in cairn-gtf help; do [ -d "$pk/$f" ] || fail "$f missing after an online install"; done
+# the installer brings only what the clients declare, whatever else the registry has
+for f in tf-lib cairn-tf mudlet-lua object-editor cairn-js cairn-lua; do
+  ! grep -q "\"c/waypointmu/$f\"" "$index" || { cat /tmp/online.log; fail "$f was installed, which neither client declares"; }
+done
 
 # a second run replaces the first without error
 "$setup" --yes --scope "$scope" --front console --offline --no-add-path >/tmp/again.log 2>&1 || { cat /tmp/again.log; fail "second install"; }
 
 # component selection from flags: leaving a library out removes nothing the client needs
 "$setup" --yes --scope "$scope" --front console --offline --no-add-path --component tui --exclude lib-help >/tmp/ex.log 2>&1 || { cat /tmp/ex.log; fail "exclude"; }
-[ -d "$pk/tf-lib/5.0.8" ] || fail "required library missing after --exclude"
+[ -d "$pk/cairn-gtf" ] || fail "required library missing after --exclude"
 
 shared_before=""
 [ "$scope" = global ] && for d in /usr/local/bin /usr/local/lib /usr/local/share; do [ -d "$d" ] && shared_before="$shared_before $d"; done
@@ -77,7 +73,7 @@ shared_before=""
 for d in $shared_before; do [ -d "$d" ] || fail "uninstall removed the shared folder $d"; done
 [ ! -e "$bin/wpmu" ] || fail "wpmu left behind"
 [ ! -e "$wlib/VERSION" ] || fail "wpmu scripts left behind"
-[ ! -d "$pk/tf-lib" ] && [ ! -d "$pk/cairn-tf" ] || fail "the libraries were left behind in $pk"
+[ ! -d "$pk/cairn-gtf" ] && [ ! -d "$pk/help" ] || fail "the libraries were left behind in $pk"
 ! grep -q '"c/waypointmu/' "$index" || fail "the index still names packages that were uninstalled"
 
 # a terminal opened without logging in again (a non-login shell, which reads .bashrc and not .profile) finds wpmu

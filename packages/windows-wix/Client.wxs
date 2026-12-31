@@ -11,6 +11,7 @@
   <?ifndef ClientExe?><?error ClientExe is not defined (use scripts/build-windows-wix.sh)?><?endif?>
   <?ifndef ClientVersion?><?error ClientVersion is not defined?><?endif?>
   <?ifndef IconFile?><?error IconFile is not defined?><?endif?>
+  <?ifndef LibsDir?><?error LibsDir is not defined?><?endif?>
 
   <!-- UpgradeCode: stable for ever, recorded in docs/windows/REQUIREMENTS.md. Do not change it. -->
   <Package Name="WaypointMU" Manufacturer="itsnotyoutoday" Version="$(ClientVersion)"
@@ -67,6 +68,8 @@
     <Feature Id="Main" Title="WaypointMU" Level="1" AllowAdvertise="no" Display="expand">
       <ComponentGroupRef Id="ClientFiles" />
       <ComponentGroupRef Id="ClientShortcuts" />
+      <ComponentGroupRef Id="ClientLinks" />
+      <ComponentGroupRef Id="ClientLibs" />
     </Feature>
 
     <!-- A running client (this one or the earlier WaypointMU.exe) is never replaced: stop with a clear message. (The
@@ -130,6 +133,33 @@
                   WorkingDirectory="INSTALLFOLDER" Icon="WaypointMU.ico" />
         <RegistryValue Root="HKLM" Key="SOFTWARE\itsnotyoutoday\WaypointMU" Name="DesktopShortcut" Type="integer"
                        Value="1" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+
+  <Fragment>
+    <!-- The signed libraries the client ships with, beside the program: it checks each and installs the ones the data
+         folder lacks, so a first start needs no network. -->
+    <DirectoryRef Id="INSTALLFOLDER">
+      <Directory Id="LIBSFOLDER" Name="libs" />
+    </DirectoryRef>
+    <ComponentGroup Id="ClientLibs" Directory="LIBSFOLDER">
+      <Files Include="$(LibsDir)\*.mudcpk" />
+    </ComponentGroup>
+  </Fragment>
+
+  <Fragment>
+    <!-- wpmu:// links open in the client. The link flag comes first: the client reads the one argument after it and
+         nothing else, so a link cannot add options of its own. -->
+    <ComponentGroup Id="ClientLinks" Directory="INSTALLFOLDER">
+      <Component Id="WpmuScheme" Guid="*" Bitness="always64">
+        <RegistryKey Root="HKLM" Key="SOFTWARE\Classes\wpmu" ForceDeleteOnUninstall="yes">
+          <RegistryValue Type="string" Value="URL:WaypointMU link" KeyPath="yes" />
+          <RegistryValue Name="URL Protocol" Type="string" Value="" />
+          <RegistryValue Key="DefaultIcon" Type="string" Value="[INSTALLFOLDER]waypointmu-client.exe,0" />
+          <RegistryValue Key="shell\open\command" Type="string"
+                         Value="&quot;[INSTALLFOLDER]waypointmu-client.exe&quot; --link &quot;%1&quot;" />
+        </RegistryKey>
       </Component>
     </ComponentGroup>
   </Fragment>

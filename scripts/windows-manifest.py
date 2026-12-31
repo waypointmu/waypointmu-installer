@@ -89,13 +89,6 @@ def read_env(path):
     return out
 
 
-def split_name_version(s):
-    m = re.match(r"^(.+)-(\d+\.\d+\.\d+.*)$", s)
-    if not m:
-        die("'%s' is not name-version" % s)
-    return m.group(1), m.group(2)
-
-
 def numeric_version(v):
     """0.4.5-beta.3 -> 0.4.5.3 ; 0.4.5-rc.1 -> 0.4.5.20001 ; 0.4.5 -> 0.4.5.65535 (a release sorts above its prereleases).
     Four parts, each <= 65535: what Burn and Windows Installer accept. (Windows Installer itself compares only the first
@@ -115,25 +108,6 @@ def numeric_version(v):
     if max(int(a), int(b), int(c), d) > 65535:
         die("version '%s' has a part above 65535" % v)
     return "%s.%s.%s.%d" % (a, b, c, d)
-
-
-def caret_ok(have, spec):
-    """have 'x.y.z' satisfies spec '^x.y.z' (npm caret) or '*' or an exact version."""
-    def t(s):
-        return tuple(int(p) for p in re.match(r"(\d+)\.(\d+)\.(\d+)", s).groups())
-    if spec in ("", "*"):
-        return True
-    if not spec.startswith("^"):
-        return t(have) == t(spec)
-    lo = t(spec[1:])
-    h = t(have)
-    if lo[0] > 0:
-        hi = (lo[0] + 1, 0, 0)
-    elif lo[1] > 0:
-        hi = (0, lo[1] + 1, 0)
-    else:
-        hi = (0, 0, lo[2] + 1)
-    return lo <= h < hi
 
 
 def ident(s):
@@ -186,7 +160,7 @@ def verify_release_asset(repo, tag, dest, name):
 
 def cmd_fetch(a):
     env = read_env(os.path.join(ROOT, "versions.env"))
-    for k in ("CLIENT_TAG", "SEED_LIBS", "GMCPKG_REF", "GMCPKG_TAG"):
+    for k in ("CLIENT_TAG", "WPMU_TAG", "GMCPKG_REF", "GMCPKG_TAG"):
         if not env.get(k):
             die("%s is empty in versions.env" % k)
     work = os.path.abspath(a.work)
@@ -229,15 +203,14 @@ def cmd_fetch(a):
         die("%s is too small to be the client" % exe)
     sign(exe)
     client_exe_sha = sha256_of(exe)
-    # guard: the installer must pack current libraries (staged set = registry latest, client's embedded cairn = registry latest)
+    # guard: the client's embedded cairn = the registry's latest
     r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "check-libs.py"), "--packages", os.path.abspath(a.packages),
-                        "--client-binary", exe, "--seed-libs", env["SEED_LIBS"],
-                        "--lua", os.path.join(ROOT, "packages", "WayPointMU", "installer.lua")], capture_output=True, text=True)
+                        "--client-binary", exe], capture_output=True, text=True)
     sys.stdout.write(r.stdout)
     if r.returncode != 0:
         die(r.stderr.strip())
 
-    # --- libraries: from the signed registry checkout, each verified with gmcpkg against the trust root
+    # --- libraries: what the clients declare, resolved and verified against the trust root (resolve-libs.py)
     pkgs = os.path.abspath(a.packages)
     root = os.path.join(pkgs, "root", "1.json")
     if not os.path.isfile(root):
@@ -254,42 +227,36 @@ def cmd_fetch(a):
     win_gmcpkg = os.path.join(gdl, "gmcpkg-windows-amd64.exe")
     shutil.copy(pinned if os.path.isfile(pinned) else root, os.path.join(work, "gmcp-root-1.json"))
 
-    meta = json.load(open(os.path.join(WIX_DIR, "components.json"), encoding="utf-8"))["libraries"]
+    seeds = os.path.join(work, "libs")
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "resolve-libs.py"), "--packages", pkgs, "--gmcpkg", gmcpkg,
+                        "--root", root, "--wpmu-tag", env["WPMU_TAG"], "--client-tag", tag, "--out", seeds],
+                       capture_output=True, text=True)
+    sys.stdout.write(r.stdout)
+    if r.returncode != 0:
+        die(r.stderr.strip())
+    with open(os.path.join(seeds, "libs.json"), encoding="utf-8") as f:
+        resolved = json.load(f)
+    os.remove(os.path.join(seeds, "libs.json"))  # the folder is what the client MSI carries
+    needed = {q for l in resolved for q in l["requires"]}
     libs = []
-    for nv in env["SEED_LIBS"].split():
-        name, ver = split_name_version(nv)
-        src = os.path.join(pkgs, "packages", nv + ".mudcpk")
-        if not os.path.isfile(src):
-            die("%s is not in %s/packages (is the registry checkout at the sequence that published it?)" % (nv, pkgs))
-        r = subprocess.run([gmcpkg, "verify", "-root", root, src], capture_output=True, text=True)
-        if r.returncode != 0:
-            die("%s does not verify against the root: %s" % (nv, (r.stderr or r.stdout).strip()))
-        with zipfile.ZipFile(src) as z:
-            mp = json.loads(z.read("mudpackage.json").decode("utf-8"))
-        if mp.get("version") != ver:
-            die("%s: mudpackage.json says version %s" % (nv, mp.get("version")))
-        reqs = [(r["id"].split("/")[-1], r.get("version", "*")) for r in mp.get("requires", [])]
-        m = meta.get(name, {})
+    for l in resolved:
+        name, nv = l["name"], l["file"][:-len(".mudcpk")]
+        # the registry's own file, for manifest.json's registry_url
+        published = os.path.join(pkgs, "packages", l["file"])
+        if not os.path.isfile(published) or sha256_of(published) != sha256_of(os.path.join(seeds, l["file"])):
+            die("%s is not the file in %s/packages" % (l["file"], pkgs))
         libs.append({
-            "id": name, "version": ver, "file": nv + ".mudcpk", "title": mp.get("title") or name,
-            "description": mp.get("description", ""), "sha256": sha256_of(src),
-            "requires_spec": reqs, "group": m.get("group", "Other"),
-            "required": bool(m.get("required", False)),
-            "default_on": bool(m.get("default_on", True)) or bool(m.get("required", False)),  # every c/waypointmu/* library is ticked by default
+            "id": name, "version": l["version"], "file": l["file"], "title": l["title"],
+            "description": l["description"], "sha256": sha256_of(published),
+            "requires_spec": l["requires"],
+            "group": "Standard" if l["required"] else "Core" if name in needed or not l["requires"] else "Widgets",
+            "required": l["required"], "default_on": True,
             "upgrade_code": str(uuid.uuid5(UPGRADE_NS, "waypointmu-library:" + name)).upper(),
             "registry_url": "https://raw.githubusercontent.com/%s/%s/packages/%s.mudcpk" % (REGISTRY_REPO, commit, nv),
-            "root_requires": reqs,
         })
     ids = {l["id"]: l for l in libs}
     for l in libs:
-        l["requires"] = []
-        for rid, spec in l["requires_spec"]:
-            if rid not in ids:
-                die("%s requires %s, which is not in SEED_LIBS" % (l["id"], rid))
-            if not caret_ok(ids[rid]["version"], spec):
-                die("%s requires %s %s but SEED_LIBS has %s" % (l["id"], rid, spec, ids[rid]["version"]))
-            l["requires"].append(rid)
-        del l["requires_spec"]
+        l["requires"] = l.pop("requires_spec")
     # a required library may only need required libraries (a required node cannot depend on an optional one)
     for l in libs:
         if l["required"]:
@@ -401,7 +368,8 @@ def cmd_theme(a):
     libs = [{"id": l["id"], "title": l["title"], "description": l["description"], "version": l["version"],
              "group": l["group"], "file": l["file"], "required": l["required"], "default_on": l["default_on"],
              "requires": l["requires"]} for l in inputs["libraries"]]
-    doc = {"registry": inputs["registry"]["url"], "root": "gmcp-root-1.json", "libraries": libs}
+    doc = {"registry": inputs["registry"]["url"], "root": "gmcp-root-1.json",
+           "client_version": inputs["client"]["version"].split("-")[0], "libraries": libs}
     with open(os.path.join(gen, "libs.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(doc, f, indent=1)
     for img in ("side.png", "rule.png"):

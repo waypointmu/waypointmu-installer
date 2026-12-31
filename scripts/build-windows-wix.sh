@@ -1,7 +1,8 @@
 #!/bin/sh
 # Builds the WiX Windows installer: the client MSI, the setup window (a managed Burn bootstrapper application), gmcpkg.exe
 # (cross-compiled from the pinned GMCPKG_REF), manifest.json and the Burn bundle WayPointMU-Setup-<version>.exe with all of it
-# inside, plus SHA256SUMS, into --out. No library MSIs: the libraries come from the registry through gmcpkg at install time.
+# inside, plus SHA256SUMS, into --out. No library MSIs: the client MSI carries the signed libraries the client declares (scripts/resolve-libs.py), and gmcpkg
+# fetches newer ones from the registry at install time.
 # Needs: python3, gh (GH_TOKEN set), 7z, go + git (to build gmcpkg), dotnet 8 SDK, and the WiX 5 CLI (`dotnet tool install -g wix --version 5.0.2`) with its extensions. Runs on a Windows CI runner
 # (under bash); on macOS/Linux everything up to the MSI/bundle binding runs (wix itself supports only Windows).
 #
@@ -56,6 +57,7 @@ icon="$here/packages/windows/icon.ico"
 echo "== client MSI $CLIENT_MSI_VERSION"
 wixrun build "$wx/Client.wxs" -arch x64 $exts \
   -d ClientExe="$work/waypointmu-client.exe" -d ClientVersion="$CLIENT_MSI_VERSION" -d IconFile="$icon" \
+  -d LibsDir="$work/libs" \
   -o "$work/msi/WayPointMU-Client-$CLIENT_VERSION.msi"
 sign_file "$work/msi/WayPointMU-Client-$CLIENT_VERSION.msi"
 

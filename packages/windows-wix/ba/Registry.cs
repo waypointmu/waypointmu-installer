@@ -68,6 +68,8 @@ namespace WpmuBA
         private volatile Process current;
         private volatile bool cancelled;
         public string Registry { get; private set; }
+        /// <summary>The client's release, x.y.z: a library may ask for one at least this new.</summary>
+        public string ClientVersion { get; set; }
 
         public Gmcpkg(string exe, string root, string data, string registry, Action<string> log)
         {
@@ -84,7 +86,7 @@ namespace WpmuBA
         // the same host rules the Linux installer gives gmcpkg (installer.lua gmcpkg_args): what it offers is what the client accepts
         private string[] Common()
         {
-            return new[] { "-data", data, "-root", root, "-platform", "waypointmu-client", "-lang", "lua,js,tf", "-contained", "lua,js", "-yes", "-run" };
+            return new[] { "-data", data, "-root", root, "-platform", "waypointmu-client", "-platform-version", ClientVersion, "-lang", "lua,js,tf", "-contained", "lua,js", "-yes", "-run" };
         }
 
         private static string Quote(string a)

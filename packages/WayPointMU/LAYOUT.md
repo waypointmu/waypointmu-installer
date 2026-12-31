@@ -50,7 +50,7 @@ and `packages.json`, the index right above `pkgs/` in each location, records tha
 
 An entry has the package's id, version, kind, title, **targets**, provides, requires, its hashes, who signed it and the
 signed manifest itself. The index says what is installed and what it is for; it says nothing about what is switched on.
-Each program reads both indexes and uses only the entries that name it: wpmu takes the libraries (tf-lib, cairn-tf, help),
+Each program reads both indexes and uses only the entries that name it: wpmu takes the libraries (cairn-gtf, help),
 the desktop client takes those and the object editor. A package for the other program is simply not there for it.
 What is switched on, the permissions granted and the settings are each account's own and live in `~/.wpmu/gmcpkg`;
 a package can be on in the desktop client and off in the terminal client. Global packages are read where they are: nothing

@@ -1,7 +1,7 @@
 # waypointmu-installer
 
 `WayPointMU-Setup`: one self-extracting file that installs the WayPointMU terminal client (`wpmu`), the WayPointMU
-desktop client, and their signed libraries (TinyFugue library, cairn-tf, help, the Object Editor) on Linux x86-64.
+desktop client, and their signed libraries (the script library, help, the Object Editor, the widgets) on Linux x86-64.
 
 It opens a graphical wizard when you double-click it, a full-screen text wizard when you run it in a terminal, and
 installs with no questions when you give it `--yes`. This repository builds that file from released parts and holds
@@ -95,29 +95,23 @@ what it needs.
 |---|---|---|---|---|
 | `tui` | wpmu, the terminal client | | on | the core libraries |
 | `gui` | the desktop client (needs a display) | | on | the core libraries |
-| `lib-tf-lib`, `lib-cairn-tf` | the TinyFugue library, WayPointMU's TF boot layer | both | required | |
-| `lib-help` | help topics | both | on | |
+| `lib-cairn-gtf`, `lib-help` | WayPointMU's script library and the help topics | both | required | |
 | `lib-object-editor` | the Object Editor | desktop client only | on | `gui` |
 | `lib-layout-core`, `lib-waypoint-art-kit` | what the widgets are built on | desktop client only | on | `gui` |
 | `lib-waypoint-chat`, `-quickbar`, `-vitals`, `-mapper`, `-contrib`, `-room`, `-favlayouts` | the desktop client's widgets | desktop client only | on | `gui`, `lib-layout-core`, `lib-waypoint-art-kit` |
-| `lib-<name>` for any other package the repository offers (today `lib-mudlet-lua`) | found online | the program(s) the package's targets name | on | `gui` or `tui` when it is for one program only |
 
-A package the repository lists for neither program on this machine, or one replaced by another
-(`c/waypointmu/object-editor`, replaced by the Object Editor), is not offered, and the log says why. The libraries the clients
-have built in (`cairn-js`, `cairn-lua`) are never installed from the repository.
+Which libraries these are is not written in this repository. The build reads the names the two clients declare at the
+tags being packaged (wpmu's `scripts/package.sh`, the client's `SHIPPED_NAMES`) and the minimum versions from their
+`libNeeds`, then takes the newest signed release of each in the packages checkout that fits (`scripts/resolve-libs.py`);
+a name with no such release stops the build. Nothing else in the registry is offered. The table above is the 0.5.0 set.
+The libraries the clients have built in (`cairn-js`, `cairn-lua`) are never carried or installed.
+Copies of libraries an earlier release installed (`tf-lib`, `cairn-tf`) stay on disk; 0.5.0 does not load them.
 
 ### Latest and the offline copies
 
 With a connection (and `update_libs` on, the default) the wizard shows the newest version the signed registry has
-and installing fetches it with gmcpkg, which resolves what each package needs, and every package it brings is installed,
-dependencies first. If that fails for a library this installer carries a copy of, the copy is used (the log says so);
-with `--offline` or `--opt update_libs=false` the copies are used and nothing else is offered. A package found online
-with no copy here that cannot be installed is skipped with a warning, never failing the install.
-
-Known limit: the gmcpkg in this installer predates the host-abi profile, so the registry refuses the widget libraries
-that need cairn (`abi_mismatch`: "cairn-js is built for cairn 18, which this host does not have") and the installer falls back
-to the carried copies for them (which are the newest today). They are the newest version only while the copies are
-refreshed with each release. A gmcpkg with the host-abi branch fixes it (bump `GMCPKG_REF`); nothing else here changes.
+and installing fetches it with gmcpkg, which resolves what each package needs. If that fails for a library, the copy in
+this installer is used (the log says so); with `--offline` or `--opt update_libs=false` the copies are used.
 Every decision (selected, pulled in because, skipped because) is in the install log, `~/.cache/lsinst/org.waypointmu.log`.
 
 ### After installing
@@ -302,7 +296,7 @@ the desktop client adopts the Object Editor and `wpmu` leaves it alone.
 | `wpmu` and its scripts | a release of [`waypointmu/wpmu`](https://github.com/waypointmu/wpmu) |
 | the desktop client | a release of [`waypointmu/waypointmu-client`](https://github.com/waypointmu/waypointmu-client) |
 | `gmcpkg`, the package tool the installer carries | built from the commit named in `versions.env` ([`gmcpkg`](https://github.com/waypointmu/gmcpkg)) |
-| seed libraries and the trust root | [`waypointmu/waypointmu-packages`](https://github.com/waypointmu/waypointmu-packages) (each signature is checked against the root) |
+| the libraries and the trust root | [`waypointmu/waypointmu-packages`](https://github.com/waypointmu/waypointmu-packages) (each signature is checked against the root) |
 
 ```
 versions.env                      the pins
@@ -348,8 +342,8 @@ signatures are checked against `trust/`, and the script's version lines are set 
 
 ### Taking newer parts, and releasing
 
-1. A part has a new release (a tag on its repository, with its CI done): change its line in `versions.env`; for a library,
-   change `SEED_LIBS` too (the file must be in `waypointmu-packages/packages/`). Keep `installer.lua`'s seed names in step.
+1. A part has a new release (a tag on its repository, with its CI done): change its line in `versions.env`; a library
+   release needs no change here: the next build takes the newest one in the packages checkout.
 2. `scripts/build.sh`, then run the tests above.
 3. Set `INSTALLER_VERSION` in `versions.env` (the installer's own version: what an install records, and what the
    "update" offer compares), commit, push, and tag it:
@@ -365,7 +359,7 @@ artifact. Every part is public, so no secrets are needed.
 
 ### Where the other things are made
 
-* Libraries (`tf-lib`, `cairn-tf`, `help`, `object-editor-client`) are built, signed and published by
+* Libraries (`cairn-gtf`, `help`, `object-editor-client`, the widgets) are built, signed and published by
   [`package-sources`](https://github.com/waypointmu/package-sources) into
   [`waypointmu-packages`](https://github.com/waypointmu/waypointmu-packages). This repository only carries a copy.
 * The clients are released from their own repositories by their own tags.
@@ -379,9 +373,9 @@ artifact. Every part is public, so no secrets are needed.
 (`makensis`, `7z`, the real client release and the signed registry), and the setup's contents and checksum were checked.
 It has **not been installed or run on Windows** yet: that is the test that remains.
 
-**Inputs** (all from `versions.env`, which is the single source for both installers): the client's Windows program from
-the release `CLIENT_TAG` of waypointmu-client (checked against that release's `SHA256SUMS`); the libraries named in
-`SEED_LIBS` from a `waypointmu-packages` checkout, each verified with `gmcpkg` (built from `GMCPKG_REF`) against the
+**Inputs** (the pins are in `versions.env`, for both installers): the client's Windows program from
+the release `CLIENT_TAG` of waypointmu-client (checked against that release's `SHA256SUMS`); the libraries the clients
+declare, resolved in a `waypointmu-packages` checkout and each verified with `gmcpkg` (built from `GMCPKG_REF`) against the
 trust root, which must equal `packages/WayPointMU/trust/gmcp-root-1.json`; and `INSTALLER_VERSION` for the version shown
 in Add/Remove Programs. The script prefers a release asset `WaypointMU-<version>-windows-amd64.exe`; the client's CI
 does not publish one yet, so it falls back to unpacking `WaypointMU.exe` (installed as `waypointmu-client.exe`) from the release's

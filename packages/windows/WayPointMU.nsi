@@ -4,7 +4,7 @@
 ;   -DOUT_FILE=...        the setup .exe to write
 ;   -DCLIENT_EXE=...      the released WaypointMU.exe (installed as waypointmu-client.exe, the name the client's
 ;                         own installers have always used, so this installs over an older one)
-;   -DLIBS_DIR=...        a folder of the verified seed .mudcpk files (from versions.env SEED_LIBS)
+;   -DLIBS_DIR=...        a folder of the verified seed .mudcpk files (scripts/resolve-libs.py)
 ;   -DAPP_VERSION=...     the installer's version, e.g. 0.4.5-beta.3 (shown in Add/Remove Programs)
 ;   -DAPP_VERSION_NUM=... a.b.c.d for the file's version resource, e.g. 0.4.5.3
 ;   -DCLIENT_VERSION=...  the client's version it carries
@@ -36,6 +36,7 @@ RequestExecutionLevel admin
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\itsnotyoutodayWaypointMU"
 ; the toast identity the client registers per user on its first notification (internal/platform/native_windows.go)
 !define AUMID_KEY "Software\Classes\AppUserModelId\WaypointMU"
+!define SCHEME_KEY "Software\Classes\wpmu"
 !define WEBVIEW2_KEY "SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 
 !include "MUI2.nsh"
@@ -178,6 +179,13 @@ Section "WaypointMU" SecMain
   CreateShortCut "$SMPROGRAMS\${PRODUCT}.lnk" "$INSTDIR\${EXE_NAME}"
   CreateShortCut "$DESKTOP\${PRODUCT}.lnk" "$INSTDIR\${EXE_NAME}"
 
+  ; wpmu:// links open in the client. --link comes first: the client reads the one argument after it and nothing
+  ; else, so a link cannot add options of its own.
+  WriteRegStr HKLM "${SCHEME_KEY}" "" "URL:WaypointMU link"
+  WriteRegStr HKLM "${SCHEME_KEY}" "URL Protocol" ""
+  WriteRegStr HKLM "${SCHEME_KEY}\DefaultIcon" "" "$INSTDIR\${EXE_NAME},0"
+  WriteRegStr HKLM "${SCHEME_KEY}\shell\open\command" "" '"$INSTDIR\${EXE_NAME}" --link "%1"'
+
   WriteUninstaller "$INSTDIR\uninstall.exe"
   WriteRegStr HKLM "${UNINST_KEY}" "Publisher" "${COMPANY}"
   WriteRegStr HKLM "${UNINST_KEY}" "DisplayName" "${PRODUCT}"
@@ -213,4 +221,5 @@ Section "Uninstall"
   Delete "$DESKTOP\${PRODUCT}.lnk"
   DeleteRegKey HKCU "${AUMID_KEY}"
   DeleteRegKey HKLM "${UNINST_KEY}"
+  DeleteRegKey HKLM "${SCHEME_KEY}"
 SectionEnd

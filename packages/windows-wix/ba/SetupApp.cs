@@ -27,7 +27,7 @@ namespace WpmuBA
         private MainForm form;
         private Display display;
         private LaunchAction action;
-        private string baDir, registryUrl, stageRoot, dataDir, libsDir, logNote = "";
+        private string baDir, registryUrl, clientVersion = "0.1.0", stageRoot, dataDir, libsDir, logNote = "";
         private List<Lib> libs = new List<Lib>();
         private Gmcpkg gm;
         private volatile bool discoveryDone, registryOk, detectDone, clientPresent, cancelled, applying, finished;
@@ -82,7 +82,7 @@ namespace WpmuBA
             ReadVariables();
             stageRoot = Path.Combine(Path.GetTempPath(), "wpmu-setup-" + Guid.NewGuid().ToString("N").Substring(0, 8));
             Directory.CreateDirectory(Path.Combine(stageRoot, "files"));
-            gm = new Gmcpkg(Path.Combine(baDir, "gmcpkg.exe"), Path.Combine(baDir, "gmcp-root-1.json"), Path.Combine(stageRoot, "data"), registryUrl, Log);
+            gm = new Gmcpkg(Path.Combine(baDir, "gmcpkg.exe"), Path.Combine(baDir, "gmcp-root-1.json"), Path.Combine(stageRoot, "data"), registryUrl, Log) { ClientVersion = clientVersion };
             bool wantsLibs = libsEnabled && (action == LaunchAction.Install || action == LaunchAction.Repair || action == LaunchAction.Modify || action == LaunchAction.Unknown);
             if (!wantsLibs) discoveryDone = true;
 
@@ -128,6 +128,7 @@ namespace WpmuBA
             var j = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
             var root = j.Deserialize<Dictionary<string, object>>(File.ReadAllText(Path.Combine(baDir, "libs.json")));
             registryUrl = (string)root["registry"];
+            clientVersion = (string)root["client_version"];
             foreach (Dictionary<string, object> o in (System.Collections.IEnumerable)root["libraries"])
             {
                 libs.Add(new Lib

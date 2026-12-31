@@ -160,7 +160,19 @@ end)
 
 -- Clients -------------------------------------------------------------------
 
-local CORE_LIBS = { "lib-tf-lib", "lib-cairn-tf", "lib-help" }
+-- The libraries, as the two clients declare them: no names or versions are written in this repository.
+-- scripts/build.sh fills this in (scripts/resolve-libs.py) from the clients at the tags being packaged.
+local SEEDS = {} -- filled by scripts/resolve-libs.py
+
+-- the desktop client's Object Editor keeps the component id earlier installs recorded
+local COMPONENT_IDS = { ["object-editor-client"] = "lib-object-editor" }
+local function lib_id(name) return COMPONENT_IDS[name] or ("lib-" .. name) end
+
+-- what both clients need at start
+local CORE_LIBS = {}
+for _, seed in ipairs(SEEDS) do
+  if seed.required then CORE_LIBS[#CORE_LIBS + 1] = lib_id(seed.name) end
+end
 
 installer.component{
   id = "gui",
@@ -243,48 +255,17 @@ installer.component{
 
 installer.group{ id = "libs", title = "Install WayPointMU Libraries" }
 
--- The desktop client's own widget libraries: they need the desktop client, and each needs layout-core and the art kit.
-local WIDGET = { platform = "waypointmu-client", gui = true, default = true }
-local function widget(t)
-  t.platform, t.gui, t.default = WIDGET.platform, WIDGET.gui, WIDGET.default
-  t.depends = t.depends or { "gui", "lib-layout-core", "lib-waypoint-art-kit" }
-  return t
+local LIBS = {}
+for _, seed in ipairs(SEEDS) do
+  local lib = { name = seed.name, id = lib_id(seed.name), title = seed.title, desc = seed.desc, version = seed.version,
+    seed = seed.seed, required = seed.required, default = true }
+  if not seed.tui then
+    lib.gui, lib.depends = true, { "gui" }
+    for _, name in ipairs(seed.requires) do lib.depends[#lib.depends + 1] = lib_id(name) end
+  end
+  LIBS[#LIBS + 1] = lib
 end
 
--- name-version.mudcpk must be in SEED_LIBS of versions.env (scripts/build.sh checks it, and that the client's own
--- libs/ has nothing newer)
-local LIBS = {
-  { name = "tf-lib", title = "Standard TF Library", seed = "tf-lib-5.0.8.mudcpk", version = "5.0.8",
-    required = true, desc = "The TinyFugue standard library both clients are built on." },
-  { name = "cairn-tf", title = "Cairn TF Library", seed = "cairn-tf-0.1.8.mudcpk", version = "0.1.8",
-    required = true, desc = "WayPointMU's own TF library: the boot layer and panel keys of both clients." },
-  { name = "help", title = "Help Library", seed = "help-0.3.5.mudcpk", version = "0.3.5",
-    default = true, desc = "The help topics shown by wpmu and the desktop client." },
-  { name = "object-editor-client", id = "lib-object-editor", title = "Object Editor",
-    seed = "object-editor-client-1.2.2.mudcpk", version = "1.2.2", default = true, gui = true,
-    platform = "waypointmu-client", depends = { "gui" },
-    desc = "Edit MUSH objects, attributes and code in a window of the desktop client." },
-  widget{ name = "layout-core", title = "Layout Core", seed = "layout-core-0.1.5.mudcpk", version = "0.1.5",
-    depends = { "gui" }, desc = "The panel and layout machinery the desktop client's widgets are built on." },
-  widget{ name = "waypoint-art-kit", title = "Waypoint Art Kit", seed = "waypoint-art-kit-0.1.0.mudcpk", version = "0.1.0",
-    depends = { "gui" }, desc = "Shared artwork for the desktop client's widgets." },
-  widget{ name = "waypoint-chat", title = "Waypoint Chat", seed = "waypoint-chat-0.2.20.mudcpk", version = "0.2.20",
-    desc = "The chat window: channels, tells and history." },
-  widget{ name = "waypoint-quickbar", title = "Waypoint Quickbar", seed = "waypoint-quickbar-0.1.7.mudcpk", version = "0.1.7",
-    desc = "A bar of buttons for the commands you use most." },
-  widget{ name = "waypoint-vitals", title = "Waypoint Vitals", seed = "waypoint-vitals-0.1.3.mudcpk", version = "0.1.3",
-    desc = "Health and status bars." },
-  widget{ name = "waypoint-mapper", title = "Waypoint Mapper", seed = "waypoint-mapper-0.2.2.mudcpk", version = "0.2.2",
-    desc = "The automapper." },
-  widget{ name = "waypoint-favlayouts", title = "Waypoint Layouts", seed = "waypoint-favlayouts-0.4.4.mudcpk", version = "0.4.4",
-    depends = { "gui" }, desc = "Favourite window layouts, per world." },
-  widget{ name = "waypoint-contrib", title = "Waypoint Contributed Widgets", seed = "waypoint-contrib-0.1.1.mudcpk", version = "0.1.1",
-    desc = "Widgets contributed by players." },
-  widget{ name = "waypoint-room", title = "Waypoint Room", seed = "waypoint-room-0.1.10.mudcpk", version = "0.1.10",
-    desc = "The room window: description, exits and who is here." },
-}
-
-local EXTRA_NAMES = {}   -- libraries found in the repository (not in LIBS), so uninstall can name them
 local STAGED = {}   -- absolute paths of the library files to install, in order, each once
 local function add_staged(path)
   for _, p in ipairs(STAGED) do if p == path then return end end
@@ -294,15 +275,12 @@ end
 -- built into the clients, never installed from the repository
 local BUILT_IN = { ["c/waypointmu/cairn-js"] = true, ["c/waypointmu/cairn-lua"] = true }
 
--- offered by the repository but replaced by a package that is installed instead: not selected, with the reason
-local SUPERSEDED = {
-  ["c/waypointmu/object-editor"] = "replaced by the Object Editor (object-editor-client), which does the same for the desktop client",
-}
-
--- gmcpkg is told the same host rules the clients use, so what it offers is what they accept.
-local function gmcpkg_args(ctx, data, lib)
+-- gmcpkg is told the same host rules the clients use, so what it offers is what they accept. Both clients take what
+-- targets the desktop client, at their release (a pre-release tag counts as that release, as in the clients).
+local function gmcpkg_args(ctx, data, version)
   return {
-    "-data", data, "-root", ctx:path(ROOT), "-platform", lib and lib.platform or "waypointmu-engine",
+    "-data", data, "-root", ctx:path(ROOT), "-platform", "waypointmu-client",
+    "-platform-version", version:match("^%d+%.%d+%.%d+"),
     "-lang", "lua,js,tf", "-contained", "lua,js", "-yes", "-run",
   }
 end
@@ -325,7 +303,7 @@ local function data_dir(ctx) return ctx.paths.cache .. "/installer-gmcpkg" end
 -- offline copies") makes the caller use the copy in this installer.
 local function fetch_library(ctx, lib)
   local g, data = ctx:tool("gmcpkg"), data_dir(ctx)
-  local base = gmcpkg_args(ctx, data, lib)
+  local base = gmcpkg_args(ctx, data, lib.gui and VERSION or WPMU_VERSION)
   g:run(spec(base, { "source", "add", "main", REPO, "-trust", "-json" }, { allow_failure = true, timeout = "60s" }))
   local res = g:json(spec(base, { "install", "c/waypointmu/" .. lib.name, "-no-activate", "-json" }, { timeout = "180s" }))
   local items = res.result
@@ -366,15 +344,7 @@ local function install_library(ctx, lib)
       ctx:log("info", lib.title .. " " .. result .. " (latest, downloaded)")
       return
     end
-    if not lib.seed then
-      -- found in the repository, with no copy in this installer: it cannot make the install fail
-      ctx:log("warn", lib.title .. " skipped: it could not be installed (" .. tostring(result) .. ")")
-      return
-    end
     ctx:log("warn", lib.title .. ": using the copy in this installer (" .. tostring(result) .. ")")
-  elseif not lib.seed then
-    ctx:log("info", lib.title .. " skipped: no copy in this installer and no connection to the repository")
-    return
   end
   ctx:log("info", lib.title .. " " .. seed_library(ctx, lib) .. " (from this installer)")
 end
@@ -402,7 +372,6 @@ installer.on("post_install", function(ctx)
       local undo = { wpmu, "--uninstall-libs" }
       if ctx.scope == "global" then undo[#undo + 1] = "--system" end
       for _, lib in ipairs(LIBS) do undo[#undo + 1] = lib.name end
-      for _, name in ipairs(EXTRA_NAMES) do undo[#undo + 1] = name end
       -- and whatever else the index already names (a library an earlier, online install added, which this run did
       -- not offer), so uninstalling leaves none behind
       local index = ctx.scope == "global" and "/usr/local/share/waypointmu/packages.json" or (ctx.paths.data .. "/packages.json")
@@ -426,60 +395,23 @@ installer.on("post_install", function(ctx)
   end
 end)
 
--- What the repository offers, asked once per program with that program's own rules (platform, languages, contained
--- code, abi: gmcpkg lists only what fits, so a package missing from a list is not for that program).
-local function search(ctx, platform)
+-- What the repository has now, so the wizard can show a newer release of a carried library. It offers nothing the
+-- clients do not declare.
+local function newest_versions(ctx)
+  if ctx.offline or not ctx.options.update_libs then return {} end
   local ok, res = pcall(function()
     local g = ctx:tool("gmcpkg")
     -- (ctx.paths does not exist yet while the components are being listed: a folder of its own for the lookup)
     local data = ctx:run{ argv = { "sh", "-c", 'echo "${XDG_CACHE_HOME:-$HOME/.cache}/wpmu-setup-lookup"' } }.stdout:gsub("%s+$", "")
-    local base = gmcpkg_args(ctx, data, { platform = platform })
+    local base = gmcpkg_args(ctx, data, VERSION)
     g:run(spec(base, { "source", "add", "main", REPO, "-trust", "-json" }, { allow_failure = true, timeout = "10s" }))
     return g:json(spec(base, { "search", "-json" }, { timeout = "10s" }))
   end)
-  if not ok or not res.result then return nil end
   local out = {}
-  for _, item in ipairs(res.result.items or {}) do out[item.id] = item end
+  if ok and res.result then
+    for _, item in ipairs(res.result.items or {}) do out[item.id] = item.latest end
+  end
   return out
-end
-
--- Everything the repository offers that this script does not already list: found packages are selected like the
--- others, for the program(s) they apply to, and the person can untick the optional ones.
-local function discover(ctx, known)
-  local extra, latest = {}, {}
-  if ctx.offline or not ctx.options.update_libs then return extra, latest end
-  local tui, gui = search(ctx, "waypointmu-engine"), search(ctx, "waypointmu-client")
-  if not tui and not gui then return extra, latest end
-  tui, gui = tui or {}, gui or {}
-  for _, set in ipairs({ tui, gui }) do
-    for id, item in pairs(set) do latest[id] = item.latest end
-  end
-  local ids = {}
-  for id in pairs(tui) do ids[id] = true end
-  for id in pairs(gui) do ids[id] = true end
-  local sorted = {}
-  for id in pairs(ids) do sorted[#sorted + 1] = id end
-  table.sort(sorted)
-  for _, id in ipairs(sorted) do
-    local item = tui[id] or gui[id]
-    local name = id:gsub("^c/waypointmu/", "")
-    if known[id] then
-      -- already offered
-    elseif BUILT_IN[id] then
-      ctx:log("info", id .. " not offered: built into the clients")
-    elseif SUPERSEDED[id] then
-      ctx:log("info", id .. " not selected: " .. SUPERSEDED[id])
-    elseif tui[id] and gui[id] then
-      extra[#extra + 1] = { name = name, title = item.title, desc = item.description, version = item.latest, default = true }
-    elseif gui[id] then
-      extra[#extra + 1] = { name = name, title = item.title, desc = item.description, version = item.latest, default = true,
-        gui = true, platform = "waypointmu-client", depends = { "gui" } }
-    else
-      extra[#extra + 1] = { name = name, title = item.title, desc = item.description, version = item.latest, default = true,
-        platform = "waypointmu-engine", depends = { "tui" } }
-    end
-  end
-  return extra, latest
 end
 
 local function component_for(lib)
@@ -493,28 +425,16 @@ local function component_for(lib)
 end
 
 installer.components_from(function(ctx)
-  local out, known = {}, {}
-  for _, lib in ipairs(LIBS) do known["c/waypointmu/" .. lib.name] = true end
-  local extras, latest = discover(ctx, known)
+  local out, latest = {}, newest_versions(ctx)
   for _, lib in ipairs(LIBS) do
-    local shown = {}
-    for k, v in pairs(lib) do shown[k] = v end
+    local comp = component_for(lib)
     -- with a connection the wizard shows the newest version the repository has; the copy here is the fallback
     local newest = latest["c/waypointmu/" .. lib.name]
     if newest and newest ~= lib.version then
-      shown.version = newest
-      shown.desc = lib.desc .. " (newest " .. newest .. "; this installer carries " .. lib.version .. ")"
+      comp.source = { provider = "none", version = newest }
+      comp.description = lib.desc .. " (newest " .. newest .. "; this installer carries " .. lib.version .. ")"
     end
-    local comp = component_for(lib)
-    comp.source = { provider = "none", version = shown.version }
-    comp.description = shown.desc
     out[#out + 1] = comp
-  end
-  for _, lib in ipairs(extras) do
-    EXTRA_NAMES[#EXTRA_NAMES + 1] = lib.name
-    ctx:log("info", lib.name .. " " .. tostring(lib.version) .. " selected: offered by the repository, for " ..
-      (lib.gui and "the desktop client" or (lib.platform and "wpmu" or "both clients")))
-    out[#out + 1] = component_for(lib)
   end
   return out
 end)

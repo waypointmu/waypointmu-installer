@@ -1,5 +1,5 @@
 # Builds WayPointMU-Setup-<version>.exe, the Windows installer (NSIS), from released parts: the client's Windows
-# program (a release of waypointmu/waypointmu-client at CLIENT_TAG), the signed libraries in SEED_LIBS, all from
+# program (a release of waypointmu/waypointmu-client at CLIENT_TAG), the signed libraries the clients declare, all from
 # versions.env. See "Windows installer" in the README.
 #
 # Built once by hand on a Mac (makensis, 7z) and its contents checked; the setup has not run on Windows yet. It runs by hand only (no push,

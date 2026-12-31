@@ -14,19 +14,19 @@ HOME=$(mktemp -d); export HOME
 "$setup" --yes --front console --offline --no-add-path >"$HOME/install.log" 2>&1 || { cat "$HOME/install.log"; fail "install"; }
 [ -x "$HOME/.local/bin/waypointmu-client" ] || { cat "$HOME/install.log"; fail "the desktop client was not installed"; }
 [ -x "$HOME/.local/bin/wpmu" ] || fail "wpmu was not installed"
-for l in tf-lib cairn-tf help; do [ -d "$HOME/.wpmu/pkgs/$l" ] || fail "$l missing"; done
+for l in cairn-gtf help; do [ -d "$HOME/.wpmu/pkgs/$l" ] || fail "$l missing"; done
 
 # the index says what each package is for; the object editor is the desktop client's, not wpmu's
 idx="$HOME/.wpmu/packages.json"
 grep -q '"c/waypointmu/object-editor-client"' "$idx" || { cat "$HOME/install.log"; fail "the object editor is not in $idx"; }
-[ -f "$HOME/.wpmu/pkgs/object-editor-client/1.2.1/mudpackage.json" ] || fail "the object editor's files and manifest are not in pkgs/"
-# the desktop client's widget libraries are carried too (versions.env SEED_LIBS)
+ls "$HOME"/.wpmu/pkgs/object-editor-client/*/mudpackage.json >/dev/null 2>&1 || fail "the object editor's files and manifest are not in pkgs/"
+# the desktop client's widget libraries are carried too (those the client declares)
 # (offline: the carried copies; with a connection the newest of each is installed instead, so only the names are checked)
 for w in waypoint-chat waypoint-room waypoint-quickbar layout-core waypoint-art-kit waypoint-vitals waypoint-mapper waypoint-favlayouts waypoint-contrib; do
   [ -d "$HOME/.wpmu/pkgs/$w" ] || fail "the widget library $w is not in pkgs/ (every waypointmu library is selected by default)"
   grep -q "\"c/waypointmu/$w\"" "$idx" || fail "$w is not in $idx"
 done
-"$HOME/.local/bin/wpmu" --libs | grep -q "^tf-lib .*: $HOME/.wpmu/pkgs/tf-lib" || fail "wpmu does not find its library"
+"$HOME/.local/bin/wpmu" --libs | grep -q "^cairn-gtf .*: $HOME/.wpmu/pkgs/cairn-gtf" || fail "wpmu does not find its library"
 "$HOME/.local/bin/wpmu" --libs | grep -q object-editor && fail "the desktop client's package shows up as one of wpmu's libraries"
 
 # the desktop client's package manager takes it, read where it is (what the client does at start)

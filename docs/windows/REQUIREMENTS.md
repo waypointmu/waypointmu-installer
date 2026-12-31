@@ -35,8 +35,7 @@ Selection tree (Visual-Studio style). Since 0.4.5-beta.6 every c/waypointmu/* pa
 | Node | Kind | Notes |
 |---|---|---|
 | WayPointMU Client | required | MSI from the client release |
-| Libraries: Standard (tf-lib, cairn-tf) | required | both clients need them |
-| Help | default on | |
+| Libraries: Standard (cairn-gtf, help) | required | both clients need them |
 | Object Editor | default on | client only |
 | Widgets: Layout Core, Art Kit | default on | dependencies of the widgets below |
 | Chat, Quickbar, Vitals, Mapper, Layouts, Contrib, Room | default on (since 0.4.5-beta.6; can be unticked) | each lists its requirements |
@@ -88,7 +87,7 @@ Upgrade: over an existing WiX install the install folder is reused and the progr
 
 ## 10. WiX implementation (first cut): decisions, schema, what is deferred
 
-Sources: `packages/windows-wix/` (`Bundle.wxs`, `Client.wxs`, `Library.wxs`, `theme/`, `components.json`), `scripts/windows-manifest.py`, `scripts/build-windows-wix.sh`, `.github/workflows/windows-wix.yml`. Status (2026-12-23): the sources now **build on GitHub Actions (windows-latest)** to the client MSI, the 13 library MSIs, the bundle, an offline bundle, `manifest.json` and `SHA256SUMS` (run 51393635377, branch `windows-wix`); it has been run on a Windows 11 VM (section 12).
+Sources: `packages/windows-wix/` (`Bundle.wxs`, `Client.wxs`, `Library.wxs`, `theme/`), `scripts/windows-manifest.py`, `scripts/build-windows-wix.sh`, `.github/workflows/windows-wix.yml`. Status (2026-12-23): the sources now **build on GitHub Actions (windows-latest)** to the client MSI, the 13 library MSIs, the bundle, an offline bundle, `manifest.json` and `SHA256SUMS` (run 51393635377, branch `windows-wix`); it has been run on a Windows 11 VM (section 12).
 
 ### 10.1 Identities (stable for ever; never change them)
 
@@ -115,7 +114,7 @@ Versions: the Burn bundle and the MSIs use a.b.c.d, from the installer/client ve
 
 ### 10.3 Manifest schema (`manifest.json`, schema 1)
 
-Written by `scripts/windows-manifest.py manifest` from `versions.env` (CLIENT_TAG, SEED_LIBS, INSTALLER_VERSION), the client's GitHub release, the signed registry checkout and the MSI files the build just made. Never edited by hand. The same run writes the WiX includes the bundle bakes (`manifest-defines.wxi`, `manifest-vars.wxi`, `manifest-chain.wxi`), so bundle and manifest cannot differ; `check` re-hashes the files after the bundle is built.
+Written by `scripts/windows-manifest.py manifest` from `versions.env` (CLIENT_TAG, WPMU_TAG, INSTALLER_VERSION), the client's GitHub release, the signed registry checkout and the MSI files the build just made. Never edited by hand. The same run writes the WiX includes the bundle bakes (`manifest-defines.wxi`, `manifest-vars.wxi`, `manifest-chain.wxi`), so bundle and manifest cannot differ; `check` re-hashes the files after the bundle is built.
 
 ```
 { "schema": 1,
@@ -133,7 +132,7 @@ Written by `scripts/windows-manifest.py manifest` from `versions.env` (CLIENT_TA
       # webview2:     "embedded": true (no "url": the stub is inside the bundle), "source_url", "install_only_if_missing": true } ] }
 ```
 
-`url`/`sha256` describe the MSI Burn downloads. `package.sha256` is the hash of the `.mudcpk` inside it (the registry's own file), and `registry_url` is where that file lives in the registry at the commit the build used (that commit must be pushed to be reachable). Groups and the required/default-on sets are in `components.json` (Standard: tf-lib, cairn-tf required; Core: help, object-editor-client, layout-core, waypoint-art-kit default on; Widgets: the rest optional).
+`url`/`sha256` describe the MSI Burn downloads. `package.sha256` is the hash of the `.mudcpk` inside it (the registry's own file), and `registry_url` is where that file lives in the registry at the commit the build used (that commit must be pushed to be reachable). Which libraries there are comes from the clients (`scripts/resolve-libs.py`): Standard (what wpmu also needs) is required, Core is what others need or what needs nothing, Widgets the rest; all are ticked. The client MSI carries them in `libs\` beside the program.
 
 ### 10.4 Look and what WixStdBA can and cannot do
 

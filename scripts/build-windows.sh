@@ -4,10 +4,9 @@
 #
 #   scripts/build-windows.sh [--out DIR]
 #
-# It reads versions.env (INSTALLER_VERSION, CLIENT_TAG, SEED_LIBS, GMCPKG_REF), downloads the client's Windows program
-# from its release (checking its checksum), takes the seed libraries and the trust root from a packages
-# checkout and checks each library's signature with gmcpkg, then runs makensis on packages/windows/WayPointMU.nsi.
-# SEED_LIBS is the one list for both installers: this script reads it and nothing else names libraries.
+# It reads versions.env (INSTALLER_VERSION, CLIENT_TAG, WPMU_TAG, GMCPKG_REF), downloads the client's Windows program
+# from its release (checking its checksum), resolves the libraries the clients declare in a packages checkout
+# (scripts/resolve-libs.py, which checks each signature), then runs makensis on packages/windows/WayPointMU.nsi.
 #
 #   GMCPKG_SRC      a gmcpkg checkout at GMCPKG_REF          (default ../gmcpkg)
 #   PACKAGES_DIR    a packages checkout           (default ../packages)
@@ -85,17 +84,14 @@ echo "== gmcpkg $GMCPKG_REF"
 gmcpkg="$work/gmcpkg-host"
 (cd "$GMCPKG_SRC" && GOWORK=off CGO_ENABLED=0 go build -trimpath -o "$gmcpkg" ./cmd/gmcpkg)
 
-echo "== trust root and seed libraries"
+echo "== trust root and libraries"
 root="$PACKAGES_DIR/root/1.json"
 [ -f "$root" ] || die "no trust root at $root"
 cmp -s "$root" packages/WayPointMU/trust/gmcp-root-1.json || die "the registry's root/1.json differs from packages/WayPointMU/trust/gmcp-root-1.json"
-[ -n "${SEED_LIBS:-}" ] || die "SEED_LIBS is empty in versions.env"
-for f in $SEED_LIBS; do
-  src="$PACKAGES_DIR/packages/$f.mudcpk"
-  [ -f "$src" ] || die "$f is not in $PACKAGES_DIR/packages (is the registry checkout at the sequence that published it?)"
-  "$gmcpkg" verify -root "$root" "$src" || die "$f does not verify against the root"
-  cp "$src" "$work/libs/"
-done
+# what the two clients declare, resolved against the signed registry (wpmu is not in this setup: its tag says what both need)
+python3 scripts/resolve-libs.py --packages "$PACKAGES_DIR" --gmcpkg "$gmcpkg" --root "$root" \
+  --wpmu-tag "$WPMU_TAG" --client-tag "$CLIENT_TAG" --out "$work/libs" || die "the libraries could not be resolved"
+rm "$work/libs/libs.json"
 
 echo "== baking WayPointMU-Setup-$iv.exe (client $cv)"
 name="WayPointMU-Setup-$iv.exe"

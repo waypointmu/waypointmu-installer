@@ -4,8 +4,8 @@
 #   scripts/build.sh [--out DIR]
 #
 # It reads versions.env, downloads the lsinst, wpmu and client releases (checking their checksums),
-# builds gmcpkg from the pinned commit, takes the seed libraries and the trust root from a checkout of
-# packages and checks each library's signature, then runs `lsinst build`.
+# builds gmcpkg from the pinned commit, resolves the libraries the two clients declare in a checkout of
+# packages (scripts/resolve-libs.py, which checks each signature), then runs `lsinst build`.
 #
 # Where the other repositories are (CI checks them out; on a workstation they are beside this one):
 #   GMCPKG_SRC      a gmcpkg checkout at GMCPKG_REF          (default ../gmcpkg)
@@ -65,16 +65,6 @@ need waypointmu/lsinst "$LSINST_TAG" lsinst-linux-amd64 lsinst-linux-arm64 lsins
 need waypointmu/gmcpkg "$GMCPKG_TAG" gmcpkg-linux-amd64
 need waypointmu/wpmu "$WPMU_TAG" "wpmu-$wv-linux-amd64.tar.gz"
 need waypointmu/waypointmu-client "$CLIENT_TAG" "WaypointMU-$cv-linux-amd64.tar.gz"
-# the libraries named in versions.env and in installer.lua are the same set, and each is in the registry checkout
-lua_seeds=$(sed -n 's/.*seed = "\([^"]*\)\.mudcpk".*/\1/p' packages/WayPointMU/installer.lua | sort | tr '\n' ' ')
-env_seeds=$(printf '%s\n' $SEED_LIBS | sort | tr '\n' ' ')
-[ "$lua_seeds" = "$env_seeds" ] || die "SEED_LIBS (versions.env) and the seed = lines of installer.lua differ:
-  versions.env: $env_seeds
-  installer.lua: $lua_seeds"
-for f in $SEED_LIBS; do
-  [ -f "$PACKAGES_DIR/packages/$f.mudcpk" ] || die "$f is not in $PACKAGES_DIR/packages (is the registry checkout at the sequence that published it?)"
-done
-
 echo "== lsinst $LSINST_TAG"
 ls_dir=$(fetch waypointmu/lsinst "$LSINST_TAG" 'lsinst-linux-*' 'lsinst-gui-linux-amd64')
 chmod +x "$ls_dir"/lsinst-*
@@ -102,20 +92,9 @@ tar -xzf "$c_dir"/WaypointMU-*-linux-amd64.tar.gz -C "$work"
 c=$(ls -d "$work"/WaypointMU-*-linux-amd64 | head -1)
 [ -x "$c/WaypointMU" ] || die "the client archive has no WaypointMU"
 cp -R "$c"/. "$pkg/payload/client/"
-# the client's own libs/ is replaced by the signed seed libraries below; anything in it the installer would not carry is a mistake
-if [ -d "$pkg/payload/client/libs" ]; then
-  for f in "$pkg"/payload/client/libs/*.mudcpk; do
-    [ -f "$f" ] || continue
-    b=$(basename "$f" .mudcpk)
-    # by name: the client may carry an older version than the seeds (a library published after the client was built); check-libs.py pins the seeds to the registry's latest
-    n=${b%-*}
-    case " $SEED_LIBS " in *" $n-"*) ;; *) die "the client carries $b.mudcpk but SEED_LIBS has no $n (update SEED_LIBS and installer.lua to the client's set)";; esac
-  done
-fi
+# the client's own libs/ is replaced by the libraries resolved below
+cp -R "$pkg/payload/client/libs" "$work/client-libs" 2>/dev/null || mkdir -p "$work/client-libs"
 rm -rf "$pkg/payload/client/libs" "$pkg/payload/client/install.sh"
-# guard: the installer must pack current libraries (staged set and the client's embedded cairn = the registry's latest)
-python3 scripts/check-libs.py --packages "$PACKAGES_DIR" --client-binary "$pkg/payload/client/WaypointMU" \
-  --seed-libs "$SEED_LIBS" --lua packages/WayPointMU/installer.lua || die "library drift (see above)"
 
 echo "== gmcpkg $GMCPKG_REF"
 [ "$(git -C "$GMCPKG_SRC" rev-parse HEAD)" = "$GMCPKG_REF" ] || die "$GMCPKG_SRC is not at $GMCPKG_REF"
@@ -125,14 +104,19 @@ chmod 755 "$pkg/payload/tools/gmcpkg-amd64"
 gmcpkg="$work/gmcpkg-host"
 (cd "$GMCPKG_SRC" && GOWORK=off CGO_ENABLED=0 go build -trimpath -o "$gmcpkg" ./cmd/gmcpkg)
 
-echo "== trust root and seed libraries"
+echo "== trust root and libraries"
 cp "$PACKAGES_DIR/root/1.json" "$pkg/trust/gmcp-root-1.json"
-for f in $SEED_LIBS; do
-  src="$PACKAGES_DIR/packages/$f.mudcpk"
-  [ -f "$src" ] || die "$f is not in $PACKAGES_DIR/packages"
-  "$gmcpkg" verify -root "$pkg/trust/gmcp-root-1.json" "$src" || die "$f does not verify against the root"
-  cp "$src" "$pkg/payload/libs/"
+python3 scripts/resolve-libs.py --packages "$PACKAGES_DIR" --gmcpkg "$gmcpkg" --root "$pkg/trust/gmcp-root-1.json" \
+  --wpmu-tag "$WPMU_TAG" --client-tag "$CLIENT_TAG" --out "$work/libs" --lua "$pkg/installer.lua" || die "the libraries could not be resolved"
+cp "$work"/libs/*.mudcpk "$pkg/payload/libs/"
+# anything the released client carries that this installer would not is a mistake
+for f in "$work"/client-libs/*.mudcpk; do
+  [ -f "$f" ] || continue
+  b=$(basename "$f" .mudcpk)
+  ls "$pkg/payload/libs/${b%-*}"-[0-9]*.mudcpk >/dev/null 2>&1 || die "the client carries $b.mudcpk, which it does not declare"
 done
+# guard: the client's embedded cairn is the registry's latest (the installer never installs it)
+python3 scripts/check-libs.py --packages "$PACKAGES_DIR" --client-binary "$pkg/payload/client/WaypointMU" || die "library drift (see above)"
 
 echo "== versions"
 # installer.lua names the client's and wpmu's versions on two lines; they come from the tags here
